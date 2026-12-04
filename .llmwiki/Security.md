@@ -2,7 +2,7 @@
 
 > Scope: what is defended, and what is knowingly open.
 > Related: [[Backend]] · [[Api]] · [[LlmProviders]] · [[Deployment]] · [[KnownLimits]]
-> Updated: 2026-09-26
+> Updated: 2026-11-25
 
 ## Facts
 
@@ -12,7 +12,7 @@
 |---|---|
 | Device token on the client | `flutter_secure_storage`: Android Keystore; on web, encrypted in localStorage. Never in the database, SharedPreferences or an export (`lib/services/sync/sync_credentials.dart`). |
 | `device_token` | `<device id hex>.<secret>`, 128 bits of secret. Stored argon2-hashed server-side; one verify per request, failures capped per IP. |
-| `share_token` | uuid4, rotatable. Unused once a device has joined. Shown in Settings → Group so it can be passed on, and in the configuration QR code, where it travels only in the URL fragment, never sent to the server ([[ConfigShare]]); kept in secure storage on the device. |
+| `share_token` | uuid4, rotatable. Unused once a device has joined. Shown in Settings → Groups so it can be passed on, and in the configuration QR code, where it travels only in the URL fragment, never sent to the server ([[ConfigShare]]); kept in secure storage on the device. |
 | Configuration links | Any page or app may fire `countscore://join?…` at the Android app or send a browser to the PWA's `#/join?…`: the link only opens the replace dialog, which names the current and the new server and group, and nothing is sent or changed before the user confirms; a server `BackendProvider.check` refuses or a malformed invite code opens nothing. Custom scheme only, no App Links host. Once read, the PWA takes the payload out of its address bar and of its tab's back and forward entries, whether the link opened the page or reached it while it ran, and resets Flutter's own route to `/`; the browser's list of visited pages still records the address, as for any link. On Android, an activity restored after process death drops its original intent (`MainActivity`), so the dialog does not come back. [[ConfigShare]] *What opens a link*. |
 | `ANTHROPIC_API_KEY`, AWS keys | Environment only, never logged, never bundled in the APK. |
 | TLS | Synology Web Station, integrated Let's Encrypt. |
@@ -28,7 +28,7 @@
 | LLM budget | Only the group owner sets `monthly_budget_cents` (403 for any other member), and only up to the operator's `MAX_BUDGET_CENTS` (unset: `DEFAULT_BUDGET_CENTS`). `backend/tests/test_groups.py`. |
 | Group owner | `groups.owner_device_id`: the creator, until it hands over (`PUT /groups/me/owner`) or leaves (the earliest-joined live device inherits). Only the owner may revoke another device, rotate `share_token` or hand over — 403 for any other member, checked under the group's row lock. An owner that **uninstalls** does neither, so since 2026-09-20 any member may take the role once that device has been unseen for `GROUP_OWNER_DORMANT_DAYS` (30) — `POST /groups/me/owner/claim`, 409 while it has been seen, under the same lock — and a group with a single live device owns itself on read. Without it a leaked `share_token` could never be rotated again. `backend/tests/test_groups.py`. See [[Api]]. |
 | Revocation | Only the owner revokes another device ([[Api]]). Revoking another device rotates `share_token`, so the revoked device cannot rejoin with the token it learnt when joining. Its open `/sync/stream` is closed (1008) before the next frame it would receive — a push signal or the idle heartbeat (`app/routes/sync.py:_serve_stream`, `tests/test_sync_stream_cap.py`, `tests/test_sync_ws_integration.py`). |
-| Sync payload values | Per-entity bounds in `app/services/delta_bounds.py`, enforced before write. |
+| Sync payload values | Per-entity bounds in `app/services/delta_bounds.py`, then each value's type against its column (`_value_problem`, `app/routes/sync.py`), enforced before write: a hostile value is one rejected delta, never a 500 and never a row in the log ([[Api]]). One test per stale, replayed or hostile input: `backend/tests/test_sync_adversarial.py`. |
 | Security headers | `security_headers` middleware in `app/main.py:main`; HSTS behind `HSTS_ENABLED`. API responses get `default-src 'none'`; `/docs` a Swagger CSP, and only exists with `EXPOSE_DOCS=true`; paths under `PWA_BASE_PATH` get `_PWA_CSP` (`'self'` for scripts, fonts and everything else — no third-party host, CanvasKit and the fallback fonts being served from the build — plus `'wasm-unsafe-eval'` and `connect-src 'self' https: wss:`) plus `Cache-Control: no-cache`. No directive holds a wildcard (`backend/tests/test_pwa.py`). The PWA's service worker is same-origin (`worker-src 'self'`), scoped to `PWA_BASE_PATH/`, intercepts only `GET`s inside that scope and caches only files whose SHA-256 its build names; a cached `index.html` keeps the CSP it was served with ([[Web]], "Offline and updates"). |
 | Container | `backend/Dockerfile`: multi-stage, `USER app` (uid 10001), code and venv owned by root, no compiler, dependencies exactly `uv.lock` (`--locked --no-dev`). Checked by the `image` CI job. See [[Deployment]]. |
 | PWA static files | Read-only bind mount; Starlette `StaticFiles` rejects traversal out of `PWA_DIR`; `deploy_web.sh` refuses a build containing any `.md`. |
@@ -134,7 +134,7 @@ proof-of-concept results are in `wip/done/2026-09-13-backend-security-review.md`
   group, which matches the household model but not a public one. Since a revoke rotates the
   share token, the members who stay hold a stale invite link until they rotate it again
   (`GET /groups/me` never returns the token).
-  Since 2026-09-14 the app puts that privilege on screen: Settings → Group → Devices lets any
+  Since 2026-09-14 the app puts that privilege on screen: Settings → Groups → Devices lets any
   member remove any other, and shows every member each device's name and last-seen time.
   Only the member who revoked gets the new code; the others see theirs stop working for
   invitations. An owner role is the change to make before a public launch.

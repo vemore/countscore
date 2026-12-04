@@ -69,6 +69,29 @@ void main() {
       expect(await columns('sync_state'), containsAll(['device_id', 'group_name']));
     });
 
+    test('v23 group_id exists on the sync queue, and a shared row is queued for its group',
+        () async {
+      for (final table in ['outbox', 'sync_inbox', 'entity_versions']) {
+        final columns = (await db.rawQuery('PRAGMA table_info($table)'))
+            .map((r) => r['name'] as String)
+            .toSet();
+        expect(columns, contains('group_id'), reason: table);
+      }
+      await db.insert('games', {
+        'name': 'Partagée',
+        'isLowestScoreWins': 0,
+        'createdAt': '2026-11-25T20:00:00.000',
+        'uuid': 'fresh-v23-game',
+        'created_at': 1,
+        'updated_at': 1,
+        'group_id': 'g-1',
+      });
+      final queued = await db.query('outbox', where: "entity_uuid = 'fresh-v23-game'");
+      expect(queued.single['group_id'], 'g-1');
+      await db.delete('outbox');
+      await db.delete('games', where: "uuid = 'fresh-v23-game'");
+    });
+
     test('v12 finishedAt exists on games', () async {
       final columns = (await db.rawQuery('PRAGMA table_info(games)'))
           .map((r) => r['name'] as String)
@@ -87,10 +110,30 @@ void main() {
       final rows = await db.query('game_types', columns: ['name', 'builtin_key']);
       final names = rows.map((r) => r['name'] as String).toSet();
       expect(names, containsAll(['ZapZap', 'Uno', 'Skyjo', 'Yahtzee', 'Qwirkle']));
-      expect(rows, hasLength(22));
+      expect(rows, hasLength(23));
       // A fresh install lands on the same shape the v13 migration produces:
       // every seeded row carries its key.
-      expect(rows.map((r) => r['builtin_key']).whereType<String>(), hasLength(22));
+      expect(rows.map((r) => r['builtin_key']).whereType<String>(), hasLength(23));
+    });
+
+    test('Chouineurs is seeded: four rounds, highest total wins, no threshold',
+        () async {
+      final row = (await db.query('game_types',
+              where: 'builtin_key = ?', whereArgs: ['chouineurs']))
+          .single;
+      final type = GameType.fromMap(row);
+      expect(type.name, 'Chouineurs');
+      expect(type.maxRounds, 4);
+      expect(type.isLowestScoreWins, isFalse);
+      expect(type.gameOverConditionType, isNull);
+      expect(type.gameOverThreshold, isNull);
+      expect(type.playerDeadConditionType, isNull);
+      expect(type.keypadShortcut, isNull);
+      expect(type.rulesSlug, 'chouineurs');
+      // Every other seeded type has no round limit.
+      final limited = await db.query('game_types',
+          columns: ['builtin_key'], where: 'max_rounds IS NOT NULL');
+      expect(limited.map((r) => r['builtin_key']), ['chouineurs']);
     });
 
     test('CRUD via DatabaseService singleton works on injected DB', () async {

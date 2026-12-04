@@ -734,11 +734,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareTokenHint => 'الصق الرمز الذي أرسله إليك أحد أعضاء المجموعة';
 
   @override
-  String groupCurrent(String name) {
-    return 'المجموعة: $name';
-  }
-
-  @override
   String get shareTokenExplain =>
       'أرسل هذا الرمز إلى الأجهزة التي ينبغي أن تنضم إلى المجموعة. يمكن لأي شخص يملكه الانضمام.';
 
@@ -759,18 +754,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get groupLeave => 'مغادرة المجموعة';
 
   @override
-  String get groupLeaveConfirm =>
-      'سيغادر هذا الجهاز المجموعة. تبقى الألعاب المشتركة على هذا الجهاز لكنها لن تُزامَن بعد الآن.';
-
-  @override
   String get groupLeft => 'غادرت المجموعة';
 
   @override
   String get groupJoined => 'انضممت إلى المجموعة';
-
-  @override
-  String get clearServerLeavesGroup =>
-      'مسح الخادم يعني مغادرة المجموعة. تبقى الألعاب المشتركة على هذا الجهاز.';
 
   @override
   String get syncNow => 'مزامنة الآن';
@@ -1639,6 +1626,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'ظهر مالك المجموعة مؤخرًا: لا يمكن تولّي الملكية.';
 
   @override
+  String groupErrorTooManyGroups(int max) {
+    return 'هذا الجهاز موجود بالفعل في الحد الأقصى لعدد المجموعات ($max). غادر إحداها أولًا.';
+  }
+
+  @override
   String get groupCreatedOwnerExplain =>
       'تم إنشاء المجموعة. هذا الجهاز هو مالكها؛ ويمكن تسليم هذا الدور إلى جهاز آخر من «الأجهزة».';
 
@@ -1733,11 +1725,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String replaceConfigLeavesGroup(String name) {
-    return 'سيترك هذا الجهاز المجموعة $name. تبقى الألعاب على هذا الجهاز.';
-  }
-
-  @override
   String get replaceConfigConfirm => 'استبدال';
 
   @override
@@ -1776,4 +1763,138 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get joinLinkContinueHere => 'المتابعة في المتصفح';
+
+  @override
+  String get gameTypeMaxRounds => 'الحد الأقصى للجولات';
+
+  @override
+  String get gameTypeMaxRoundsHelper => 'اتركه فارغًا لعدم التقييد';
+
+  @override
+  String gameTypeMaxRoundsRange(int min, int max) {
+    return 'بين $min و$max جولة';
+  }
+
+  @override
+  String gameRulesEndMaxRounds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تنتهي المباراة بعد $count جولة',
+      many: 'تنتهي المباراة بعد $count جولة',
+      few: 'تنتهي المباراة بعد $count جولات',
+      two: 'تنتهي المباراة بعد جولتين',
+      one: 'تنتهي المباراة بعد جولة واحدة',
+      zero: 'تنتهي المباراة بعد $count جولة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String gameRulesEndOrMaxRounds(String condition, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$condition، أو بعد $count جولة',
+      many: '$condition، أو بعد $count جولة',
+      few: '$condition، أو بعد $count جولات',
+      two: '$condition، أو بعد جولتين',
+      one: '$condition، أو بعد جولة واحدة',
+      zero: '$condition، أو بعد $count جولة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String boardRoundProgress(int current, int total) {
+    return 'الجولة $current من $total';
+  }
+
+  @override
+  String get gameTypeNameChouineurs => 'Chouineurs';
+
+  @override
+  String get gameTypeNameChouineursSortKey => 'Chouineurs';
+
+  @override
+  String get groupsSection => 'المجموعات';
+
+  @override
+  String groupsMaxReached(int max) {
+    return 'بلغت الحد الأقصى لعدد المجموعات ($max): غادر إحداها لإنشاء مجموعة أخرى أو الانضمام إليها.';
+  }
+
+  @override
+  String groupLeaveConfirmNamed(String name) {
+    return 'سيغادر هذا الجهاز المجموعة $name. تبقى ألعابها المشتركة على هذا الجهاز لكنها لن تُزامَن بعد الآن. مجموعاتك الأخرى لن تتغير.';
+  }
+
+  @override
+  String clearServerLeavesGroups(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'مسح الخادم يعني مغادرة $count مجموعة. تبقى الألعاب المشتركة على هذا الجهاز.',
+      many:
+          'مسح الخادم يعني مغادرة $count مجموعة. تبقى الألعاب المشتركة على هذا الجهاز.',
+      few:
+          'مسح الخادم يعني مغادرة $count مجموعات. تبقى الألعاب المشتركة على هذا الجهاز.',
+      two: 'مسح الخادم يعني مغادرة المجموعتين. تبقى الألعاب المشتركة على هذا الجهاز.',
+      one: 'مسح الخادم يعني مغادرة المجموعة. تبقى الألعاب المشتركة على هذا الجهاز.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String replaceConfigLeavesGroups(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'سيغادر هذا الجهاز هذه المجموعات الـ$count (تبقى ألعابها على هذا الجهاز):',
+      many:
+          'سيغادر هذا الجهاز هذه المجموعات الـ$count (تبقى ألعابها على هذا الجهاز):',
+      few:
+          'سيغادر هذا الجهاز هذه المجموعات الـ$count (تبقى ألعابها على هذا الجهاز):',
+      two: 'سيغادر هذا الجهاز هاتين المجموعتين (تبقى ألعابهما على هذا الجهاز):',
+      one: 'سيغادر هذا الجهاز هذه المجموعة (تبقى ألعابها على هذا الجهاز):',
+      zero: 'سيغادر هذا الجهاز هذه المجموعات (تبقى ألعابها على هذا الجهاز):',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get joinGroupTooTitle => 'هل تريد الانضمام إلى هذه المجموعة أيضًا؟';
+
+  @override
+  String joinGroupTooBody(String code) {
+    return 'سينضم هذا الجهاز إلى المجموعة ذات رمز الدعوة $code، على الخادم نفسه. يبقى في مجموعاتك الحالية:';
+  }
+
+  @override
+  String get joinGroupTooConfirm => 'انضمام';
+
+  @override
+  String joinLinkAlreadyMember(String name) {
+    return 'هذا الجهاز موجود بالفعل في المجموعة $name: لا يتغير شيء.';
+  }
+
+  @override
+  String get newGameShareWith => 'مشاركة مع';
+
+  @override
+  String get newGameLocalOnly => 'هذا الجهاز فقط';
+
+  @override
+  String get newGameLocalSubtitle => 'تبقى اللعبة على هذا الجهاز.';
+
+  @override
+  String get shareGameChooseGroup =>
+      'مع أي مجموعة تريد مشاركة هذه اللعبة؟ ستُرسل إليها اللعبة ولاعبوها ونتائجها وتعليقاتها. لا يمكن التراجع عن المشاركة.';
+
+  @override
+  String gameSharedWith(String name) {
+    return 'مشتركة مع $name';
+  }
 }

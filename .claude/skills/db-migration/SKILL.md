@@ -5,7 +5,7 @@ description: Change the CountScore database schema — add a table, add a column
 
 # Changing the CountScore schema
 
-The mobile schema is **v21** and lives in two engines at once. The server schema is separate
+The mobile schema is **v24** and lives in two engines at once. The server schema is separate
 and moves with it. Read `.llmwiki/Schema.md` and `.llmwiki/DataLayer.md` before starting —
 the page name carries no version number, precisely so it never drifts from the one it
 documents.
@@ -14,8 +14,8 @@ documents.
 
 `schemaVersion` is declared **twice** and both must be bumped together:
 
-- `lib/services/drift/database.dart` → `int get schemaVersion => 21;`
-- `lib/services/database_service.dart` → `static const schemaVersion = 21;`
+- `lib/services/drift/database.dart` → `int get schemaVersion => 24;`
+- `lib/services/database_service.dart` → `static const schemaVersion = 24;`
 
 sqflite owns the migration chain on native, and Drift never reaches `onUpgrade` there: by
 the time Drift opens the file, sqflite has already migrated it.
@@ -29,8 +29,9 @@ adds a column, `columnsOf`; then call it from both `DatabaseService._upgradeDB` 
 `AppDatabase.onUpgrade`. `applyV21` (a column plus a back-fill: `SqlExecutor` and
 `columnsOf`) and `applyV20` (a data-only step: `SqlExecutor` alone) are the examples; the
 `columnsOf` guard is what makes replaying safe. Every step goes there, synced column or not —
-`lib/services/sync/sync_schema.dart` holds only the sync bookkeeping (v10 tables, v11
-capture triggers) and is not where a new step goes.
+`lib/services/sync/sync_schema.dart` holds only the sync bookkeeping (v10 tables, the v11
+capture triggers and their v23 rewrite, which `applyV23` installs) and is not where a new
+step goes.
 
 On web there is no legacy file at all for a *fresh* install, so Drift's `onCreate` builds
 the current version directly. **Every schema change must be made in all three places —
@@ -91,6 +92,15 @@ Only needed if the entity syncs.
    `No new upgrade operations detected.` — the CI backend job runs upgrade, `downgrade base`,
    upgrade, then `check` on a fresh Postgres, so a `downgrade()` that does not run, or a model
    whose type differs from the revision's DDL, fails there.
+
+   **A revision must not break the previous release's code (expand/contract).**
+   `deploy_nas.sh` migrates from a one-off container *before* it swaps the `api`, so the
+   release still serving runs against the new schema for the length of the swap — and for
+   good if the new image never turns healthy, since the script does not roll the image back
+   after a migration. So a revision only *expands*: add a table, or a column that is nullable
+   or has a server default. A rename, a drop, a `NOT NULL` without a default or a narrowed
+   type is the *contract* step: it ships in a later release, once no deployed code reads or
+   writes the old shape. A rename is therefore add-new, copy, and drop-old a release later.
 4. **Sync handler** — register the entity's model in `_ENTITY_MAP` and its name in
    `EntityType` (`backend/app/routes/sync.py`, `backend/app/schemas/sync.py`). Easy to forget, and the entity silently never syncs
    without it.
@@ -114,6 +124,8 @@ grep -n "schemaVersion = " lib/services/database_service.dart
 
 - **Never break existing users.** They are live on the Play Store. A migration that can
   lose data is not shippable — see the two-release strategy in `.llmwiki/DataLayer.md`.
+- **An Alembic revision keeps the previous backend release working** — expand now, contract
+  in a later release (Server procedure, step 3; `.llmwiki/Deployment.md`).
 - `group_id IS NULL` means a local, unsynced row. Every new table must tolerate NULL.
 - Local key is `INTEGER AUTOINCREMENT`; the UUID is the logical key for sync.
 - Update `.llmwiki/Schema.md` and its `Updated:` date in the same commit.

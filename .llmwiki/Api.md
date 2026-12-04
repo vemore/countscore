@@ -2,7 +2,7 @@
 
 > Scope: the HTTP and WebSocket surface. Source of truth is `backend/app/routes/`.
 > Related: [[Backend]] · [[Sync]] · [[LlmProviders]] · [[Security]]
-> Updated: 2026-09-25
+> Updated: 2026-11-25
 
 ## Facts
 
@@ -17,8 +17,8 @@
 | POST | `/join` | none | Join via `share_token`. 201. IP rate limited. `device_label` is a `DeviceLabel`, as on the rename below. |
 | GET | `/me` | device | Returns the group. **No `share_token`** — see below. Carries `owner_device_id` (null only when no device of the group is live): how the app learns whether it is the owner. |
 | PATCH | `/me/settings` | device | `comment_style` and `comment_language`: every member. `monthly_budget_cents`: **owner only** (403 otherwise, whatever else the body carries — a refused request changes nothing), and 422 when it exceeds the operator's `MAX_BUDGET_CENTS` (unset: `DEFAULT_BUDGET_CENTS`) — the owner may lower the budget, not raise it past that. |
-| GET | `/me/usage` | device | Budget consumption: `{current_month_used_cents, budget_cents, resets_at}`, US cents. `resets_at` is always in the future — the next month start, UTC: once the stored reset has passed, the read reports 0 spent and the next month start without waiting for a charge to roll it over (`budget.current_period`; `GET /me`'s `current_month_used_cents` too). Feeds Settings → Group → Comments and usage, with `GET /me` for the style and language. |
-| GET | `/me/devices` | device | The group's **active** devices, oldest first: `{"devices": [{id, label, joined_at, last_seen_at, is_owner, dormant}]}`. `dormant` is `last_seen_at` older than `GROUP_OWNER_DORMANT_DAYS` (30) — stated per device because it is meaningful on any row, read by the app on the owner's, where it opens *Claim ownership*. Revoked devices are left out; no token or hash. Feeds Settings → Group → Devices. |
+| GET | `/me/usage` | device | Budget consumption: `{current_month_used_cents, budget_cents, resets_at}`, US cents. `resets_at` is always in the future — the next month start, UTC: once the stored reset has passed, the read reports 0 spent and the next month start without waiting for a charge to roll it over (`budget.current_period`; `GET /me`'s `current_month_used_cents` too). Feeds Settings → Groups → Comments and usage, with `GET /me` for the style and language. |
+| GET | `/me/devices` | device | The group's **active** devices, oldest first: `{"devices": [{id, label, joined_at, last_seen_at, is_owner, dormant}]}`. `dormant` is `last_seen_at` older than `GROUP_OWNER_DORMANT_DAYS` (30) — stated per device because it is meaningful on any row, read by the app on the owner's, where it opens *Claim ownership*. Revoked devices are left out; no token or hash. Feeds Settings → Groups → Devices. |
 | PATCH | `/devices/me` | device | `{"label": …}`: **renames the calling device**, and nothing else: `devices.label`, a `DeviceLabel` (`app/schemas/groups.py`): trimmed, 1 to 64 code points, no control character (Unicode `Cc`) and not only format characters (`Cf`, zero-width), **422** otherwise. Create and join take the same type. No device id in the path, so a device can only ever rename itself. Returns `{id, label}`. Not a synced row: no delta, the siblings see it on their next `GET /me/devices`. **429** + `Retry-After` past `DEVICE_RENAME_RL_PER_MINUTE` / `_PER_HOUR` (5 / 30) calls per device, in-memory bucket `device_rename`. `rename_my_device`, `tests/test_groups.py`. |
 | POST | `/me/devices/{device_id}/revoke` | device | Another device: **owner only** (403 otherwise); revokes it **and rotates `share_token`**, 200 with `GroupWithShareToken` — the revoked device learnt the old token when it joined. Again on a revoked device: the current token, no new one. The caller's own id: leaving (`GroupProvider.leave`), open to every member, 204, no rotation; an owner that leaves hands the role to the earliest-joined live device (none left: `owner_device_id` null). |
 | POST | `/me/rotate-share-token` | device | **Owner only** (403 otherwise). Invalidates the old share link. Returns `share_token`. |
@@ -45,32 +45,44 @@ left there is nothing to decide. Both run under the same row lock. No schema cha
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| POST | `/push` | device | Max **500 deltas** per request. Values bounded per entity. Serialised per group (row lock); one savepoint per delta. **429** + `Retry-After` past `SYNC_PUSH_RL_PER_MINUTE` / `_PER_HOUR` (60 / 1200) calls per device — in-memory, keyed by device id. |
-| GET | `/pull?since_seq=N` | device | |
+| POST | `/push` | device | Max **500 deltas** per request. Values bounded per entity and type-checked per column. Serialised per group (row lock); one savepoint per delta. **422** for the whole request on a malformed envelope: a missing key, an `op` other than `upsert`/`delete`, an `entity_uuid` that is not a uuid, a `client_lamport` outside 0..2⁶³−1, a payload that is not an object, more than 500 deltas. An unknown `entity_type` (a string of 1 to 32) is one rejected delta instead, so a newer app's batch still lands. **429** + `Retry-After` past `SYNC_PUSH_RL_PER_MINUTE` / `_PER_HOUR` (60 / 1200) calls per device — in-memory, keyed by device id. |
+| GET | `/pull?since_seq=N&limit=L` | device | `since_seq` 0..2⁶³−1 (default 0), `limit` 1..2000 (default 500); **422** outside — a `since_seq` past BIGINT answered 500 until 2026-11-25. |
 | POST | `/ws-ticket` | device | Mints a single-use ticket, 60 s TTL, for the stream below. |
 | WS | `/stream?ticket=…` | ticket | Signal only — see [[Sync]]. 1008 on a bad ticket or a revoked device; 1013 past `MAX_STREAMS_PER_DEVICE` (3) open streams; 1012 when the shared LISTEN connection drops. |
 
 Internals: `_apply_delta`, `_apply_game_player`, `_owned_by`, `_check_parents`,
-`_check_unique`, `_was_deleted`, `_coerce_payload`, `_logged_payload`.
+`_check_unique`, `_was_deleted`, `_coerce_payload`, `_logged_payload`, `_value_problem`,
+`_canonical`, `_is_logged_delta`, `_refused_value`.
 
 Entity types: `player`, `game_type`, `game`, `game_player`, `round`, `score`,
-`game_analysis`. Per-delta status: `applied`, `merged_lww`, `duplicate`, `rejected`. A
-rejected delta carries a `reason`; the conflict codes a client branches on are constants at
-the top of `app/routes/sync.py`:
+`game_analysis`. Per-delta status: `applied`, `merged_lww`, `duplicate`, `rejected`.
+`duplicate` (with the original `server_seq`) answers only the logged delta sent again — same
+`entity_type`, `entity_uuid` and `op`, and every key the log holds for it equal ([[Sync]],
+push step 2). A rejected delta carries a `reason`
+and no `server_seq`; the conflict codes a client branches on are constants at the top of
+`app/routes/sync.py`:
 
 | Reason | When |
 |---|---|
+| `lamport_reused` | This device already logged **another** delta under this `client_lamport` — its clock went back (a restored backup). Re-stamp past the device's lamports and push again. Since 2026-11-25; `duplicate` before, which dropped the payload. |
 | `not in group` | The entity uuid exists and belongs to another group |
-| `parent_missing` | A named parent (`game_id`, `round_id`, `player_id`, `game_type_id`) is absent or in another group — the two are indistinguishable on purpose |
+| `parent_missing` | A named parent (`game_id`, `round_id`, `player_id`, `game_type_id`) is absent, in another group, or not a uuid — the first two are indistinguishable on purpose |
+| `unknown entity type` | `entity_type` is none of the seven above |
 | `round_number_taken` | Another live round of the game has that number |
 | `score_exists` | Another live score exists for that player and round |
 | `name_taken` | Another live player (normalised name) or game type (name) of the group |
 | `builtin_key_taken` | Another live game type of the group already claims that `builtin_key` |
 | `analysis_exists` | The game already has another live analysis |
-| `integrity constraint violation` | Anything the pre-checks missed, e.g. a NOT NULL column absent on create |
+| `integrity constraint violation` | Anything the pre-checks missed, e.g. a NOT NULL column absent on create, or nulled on update |
+| `invalid value` | A value the database refused (SQLSTATE class 22) that the type checks missed — a backstop, like the line above |
 
 Bounds failures keep their prose (`value out of bounds (…)`, `comment longer than 500
-characters`, …) — see `app/services/delta_bounds.py`. A `game_type` payload's
+characters`, …) — see `app/services/delta_bounds.py`. So do type failures
+(`_value_problem`, `app/routes/sync.py`): `<key> must be a boolean`, `must be an integer`,
+`out of bounds (…)` past INTEGER or BIGINT, `must be an ISO 8601 timestamp` (Dart's
+`toIso8601String` shape, `Z` or `±hh:mm` required), `must be a string`, `contains a NUL
+character`, `is not valid UTF-8`. A player's `name_normalized` is the client's when it is a
+lowercasing of `name`, and derived by the server otherwise ([[Sync]], push step 6). A `game_type` payload's
 `keypad_shortcut` (since `0006_game_type_keypad_shortcut`, 2026-09-24) must be the client's
 closed JSON shape, or the delta is rejected with a reason that starts `keypad_shortcut`
 (`keypad_shortcut_problem`; [[Sync]]).
@@ -97,8 +109,9 @@ Both stateless endpoints pass through `_enforce_ip_rate_limit`.
 "credentials": bool}}` (`HealthResponse` in `app/main.py`). The `llm` block is the ZapZap
 provider as the process resolved it, built without calling the provider — `credentials` means
 a key is set, never that the model can be called. Polled by the compose healthcheck every 30 s
-and asserted by §4 of the `backend-deploy` skill; `deploy_nas.sh` only prints the URL
-(`scripts/deploy_nas.sh:71`), it never requests it.
+and by `deploy_nas.sh` after the swap (`up --wait`, then `curl -fsS "$PUBLIC_URL/health"`; a
+failure puts the previous image back when no migration ran — [[Deployment]]). Its `llm` block
+is still read by hand, §4 of the `backend-deploy` skill.
 
 It answers **200 even when the LLM is misconfigured** — an unknown `LLM_PROVIDER` yields
 `"model": null` rather than a 5xx. Failing the probe would restart-loop a container whose
@@ -118,6 +131,13 @@ even with `EXPOSE_DOCS` off, so turning them on cannot break a deploy that start
 
 ## Decisions & History
 
+- **`/sync/push` holds whatever a client sends (2026-11-25).** `test/sync-adversarial-api`,
+  before one install may belong to several groups. A value answers per delta, the
+  request's shape answers per request: a 500 made the app resend the same batch for ever,
+  and a 422 for a whole batch over one unknown entity would do the same to a newer app
+  against an older server — hence `entity_type` became a plain string. `lamport_reused` is
+  a new reason, not a new status: an app that predates it treats it as any other
+  rejection. Why the code, and not a silent `duplicate` or a server-side re-stamp: [[Sync]].
 - **A device names itself, and can rename itself (2026-09-24).** `feat/group-nickname-and-rename`:
   production held two live devices both called "Mon appareil", because the join and create
   dialogs pre-filled the name and everyone left it. The dialogs now ask for a nickname first,
@@ -144,7 +164,7 @@ even with `EXPOSE_DOCS` off, so turning them on cannot break a deploy that start
   read. `Device.last_seen_at` already existed, so there is no migration.
 
 - **A shared game's analysis is the group's (2026-09-19).** The group's comment style and
-  language, editable in Settings → Group → Comments and usage, shaped nothing the app showed:
+  language, editable in Settings → Groups → Comments and usage, shaped nothing the app showed:
   only the group comment endpoint read them, and the app never called it, so usage stayed at
   zero whatever a member did. Refinement 6 decided the analysis of a shared game goes through
   that endpoint (`feat/group-comment-analysis`). The endpoint kept its path and gained an

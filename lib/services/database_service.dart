@@ -20,7 +20,7 @@ class DatabaseService {
 
   /// Must equal `AppDatabase.schemaVersion`: Drift adopts the file this chain
   /// produced and never migrates it itself.
-  static const schemaVersion = 21;
+  static const schemaVersion = 24;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -95,6 +95,7 @@ class DatabaseService {
         rules TEXT,
         rules_slug TEXT,
         keypad_shortcut TEXT,
+        max_rounds INTEGER,
         uuid TEXT NOT NULL UNIQUE,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
@@ -215,7 +216,6 @@ class DatabaseService {
     await db.execute('CREATE INDEX idx_games_gameTypeId ON games(gameTypeId)');
     await db.execute('CREATE INDEX idx_game_players_gameId ON game_players(gameId)');
     await db.execute('CREATE INDEX idx_game_players_player_id ON game_players(player_id)');
-    await db.execute('CREATE UNIQUE INDEX idx_game_players_unique ON game_players(gameId, player_id)');
     await db.execute('CREATE INDEX idx_rounds_gameId ON rounds(gameId)');
     await db.execute('CREATE INDEX idx_scores_playerId ON scores(playerId)');
     await db.execute('CREATE INDEX idx_scores_roundId ON scores(roundId)');
@@ -234,6 +234,8 @@ class DatabaseService {
     await _createSyncV10Tables(db);
     await _createSyncV11Capture(db);
     await applyV15(db.execute);
+    await applyV23(db.execute, (t) => _columnsOf(db, t));
+    await applyV24(db.execute);
 
     await _insertDefaultGameTypes(db);
   }
@@ -537,6 +539,18 @@ class DatabaseService {
 
     if (oldVersion < 21) {
       await applyV21(db.execute, (t) => _columnsOf(db, t));
+    }
+
+    if (oldVersion < 22) {
+      await applyV22(db.execute, (t) => _columnsOf(db, t));
+    }
+
+    if (oldVersion < 23) {
+      await applyV23(db.execute, (t) => _columnsOf(db, t));
+    }
+
+    if (oldVersion < 24) {
+      await applyV24(db.execute);
     }
   }
 

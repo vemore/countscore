@@ -2,7 +2,7 @@
 
 > Scope: the offline-first sharing protocol — server and Flutter client.
 > Related: [[Api]] · [[Schema]] · [[Backend]] · [[KnownLimits]]
-> Updated: 2026-09-26
+> Updated: 2026-11-25
 
 ## Facts
 
@@ -44,21 +44,48 @@ field**, ordered lexicographically by `(client_lamport, origin_device_id)`.
 1. The group row is read `FOR UPDATE`: pushes to one group run one at a time, and
    `groups.last_server_seq` hands out each `server_seq` once. `(group_id, server_seq)` is
    unique in `change_log`.
-2. Dedup on `(origin_device_id, client_lamport)` → `duplicate`, with the original seq.
-3. Each remaining delta runs in **its own savepoint**. A rejection — or an `IntegrityError`
-   the pre-checks missed — undoes that delta alone; the rest of the batch keeps its rows,
-   its log entries and its seqs. Rejected deltas consume no seq.
+2. Dedup on `(origin_device_id, client_lamport)`. The logged delta again — same
+   `entity_type`, `entity_uuid` and `op`, and every key of the logged payload (passed
+   through today's `_canonical` again) equal in the new one — is `duplicate`, with the
+   original seq: a network retry, even one answered by a newer server that logs a column
+   the older one did not (`_is_logged_delta`). **Anything else under a used lamport is rejected `lamport_reused`**
+   (since 2026-11-25; `duplicate` before), consuming no seq: a device whose clock went back,
+   restored from a backup. The client is told so rather than told its edit was kept; see
+   *Decisions & History*. The client stamps the delta again past its log and pushes it again
+   (the answer table under **The client**).
+3. Each remaining delta runs in **its own savepoint**. A rejection — or an `IntegrityError`,
+   or a value the database refuses (SQLSTATE class 22, `invalid value`) that the pre-checks
+   missed — undoes that delta alone; the rest of the batch keeps its rows, its log entries
+   and its seqs. Rejected deltas consume no seq. Every value is checked against its
+   column's type first (`_value_problem`: a boolean, an integer within INTEGER or BIGINT,
+   an ISO 8601 timestamp as Dart writes it, with `Z` or `±hh:mm` — without one, each
+   pulling device would read its own local time —, a uuid, a string with no NUL and no lone
+   surrogate) — each of those reached the driver and failed the whole push with a 500
+   until 2026-11-25. The request's own shape (envelope keys, `op`, a uuid `entity_uuid`, a
+   lamport within BIGINT, ≤ 500 deltas) is a 422 for the whole batch; an unknown
+   `entity_type` is one rejected delta. Every case: `backend/tests/test_sync_adversarial.py`.
 4. **Group scoping.** An existing uuid of another group is `rejected` (`not in group`);
    every parent a payload names must be in the caller's group (`parent_missing`).
 5. **A delete wins.** An upsert on a tombstoned row, or on a uuid the group's log holds a
    delete for, is `merged_lww` and writes nothing, whatever its lamport. A payload cannot
    set `deleted_at`, `group_id`, `id`, `created_at` or `updated_at`.
+   **Except a `game_player`** (`_apply_game_player`): keyed by `(game, player)`, hard-deleted,
+   with no LWW and no delete check, every upsert is `applied` and re-creates the row — an
+   edit that lost to a removal brings the player back into the server's table, which the
+   group commentary reads. The devices keep the removal (*Pull* below);
+   `wip/todo_nr/2026-11-25-the-server-applies-a-membership-upsert-over-its-delete.md`.
 6. Unique rules (round number, score slot, player and game-type names, one analysis per
    game) apply to **live rows only** and are checked before the write, so a clash comes
-   back as a stable reason code rather than a driver error — codes in [[Api]].
+   back as a stable reason code rather than a driver error — codes in [[Api]]. A player's
+   `name_normalized` (since 2026-11-25, `_canonical`) is the client's when it is a
+   lowercasing of the trimmed `name` — equal after casefold, NFC and dropping a free
+   combining dot above — and otherwise derived as the Dart VM's `normalizeName` would:
+   code by code, no final sigma, "İ" → "i". The app's lowercasing differs by platform
+   (the VM vs JavaScript in the PWA) and from Python's `lower`; keeping its own value is
+   what keeps "ΣΟΦΟΣ" and "Σοφος" two players here as on the device.
 7. The log stores the payload's known client columns only; that is what other devices pull.
 
-Synced entities: `player`, `game_type` (with `rules` and `rules_slug` since v13, `builtin_key` since v14, `keypad_shortcut` since v21), `game`,
+Synced entities: `player`, `game_type` (with `rules` and `rules_slug` since v13, `builtin_key` since v14, `keypad_shortcut` since v21, `max_rounds` since v22), `game`,
 `game_player`, `round` (with `comment`), `score`, `game_analysis`. `game_player` still has
 no uuid and is hard-deleted.
 
@@ -105,7 +132,8 @@ reads it while the key is set. See [[Schema]] and [[I18n]].
 - `client_lamport` is a monotone integer per device, a logical clock. On write:
   `lamport = max(local_max, last_server_seq_received) + 1`.
 - **Idempotence**: the server deduplicates on `(origin_device_id, client_lamport)`. A
-  network retry of the same delta is a no-op.
+  network retry of the same delta is a no-op; another delta under a used lamport is
+  `lamport_reused` (step 2 of the push above).
 
 ### The keypad shortcut travels only well formed (since 2026-09-24)
 
@@ -136,6 +164,35 @@ reads it while the key is set. See [[Schema]] and [[I18n]].
 
 Tests: `test/sync/sync_store_test.dart`, `backend/tests/test_sync_contract.py`, and the
 round trip through a real server in `test/sync/sync_two_devices_test.dart`.
+
+### The round limit: an absent key changes nothing (since 2026-11-17)
+
+`game_types.max_rounds` (schema v22, [[Schema]]) is an integer, 1 to 999, or null for no
+limit. It follows the keypad shortcut's pattern rather than `rules_slug`'s:
+
+- **Server**: `NUMERIC_BOUNDS["game_type"]["max_rounds"] = (1, 999)` in
+  `backend/app/services/delta_bounds.py`; 0, 1000, a string or a boolean is a rejected delta
+  whose reason names `max_rounds`. The column is `0007_game_type_max_rounds`.
+- **Push** (`case 'game_type'`, `_maxRoundsPayload`): sent with every row, **a null as
+  null** — the user empties the field on purpose —, a value within 1..999 as it is, and one
+  out of bounds **omitted**, so one bad field cannot get the whole row rejected.
+  A type created without a limit means "no limit" just as much. Every
+  local NULL is therefore a choice: a type seeded or created without one, the editor's empty
+  field, a clear pulled from the group; the two that would not be — a built-in row inserted
+  from a delta with no key, and a Chouineurs a v21 device pulled before it had the column —
+  get the seed instead (`_insertedMaxRounds`, `applyV22`).
+- **Pull** (`_applyGameType`): an update takes a null (clear) or a value within the bounds,
+  and leaves the local value alone for one out of bounds. **An absent key changes nothing**:
+  a device that predates v22 pushes its edits of the type without `max_rounds`, and the
+  server logs the payload as sent (`_logged_payload` filters on key presence), so an older
+  member's rename or colour change never clears a limit it cannot see. An insert keeps an
+  explicit null, takes a value within bounds, and with no key derives the seed from the
+  built-in key (`maxRoundsSeeds()`: Chouineurs 4), NULL for a user's type.
+- **Migration**: the v22 fill is not pushed; capture is suppressed around it ([[Schema]]).
+
+Tests: `test/sync/sync_store_test.dart` (push, pull, older peer, insert),
+`backend/tests/test_sync_contract.py` (round trip, older client, bounds), and
+`test/sync/sync_two_devices_test.dart` through a real server.
 
 ### A wiped `rules_slug` does not travel (since 2026-09-20)
 
@@ -191,23 +248,53 @@ another whose board is open.
 ### The client (since 2026-09-13)
 
 Sync runs only while a server URL is configured **and** the device holds a device token —
-the user's design. One group per device.
+the user's design. A device may be in up to five groups since 2026-11-25: the storage keeps
+them apart since schema v23, and `GroupProvider` runs one sync session per membership — see
+**Several groups** below. The screens show every group since `feat/multi-group-ui`
+([[MultiGroup]]).
 
-**Joining.** Settings → Group creates a group (`POST /groups`) or joins one with a pasted
+**Joining.** Settings → Groups creates a group (`POST /groups`) or joins one with a pasted
 `share_token` (`POST /groups/join`). The device token and share token go to
-`flutter_secure_storage` (`sync_credentials.dart`); group id, name and device id go to
-`sync_state`. Leaving revokes the device when the server answers, then `SyncStore.leave`
-turns every shared row back into a local one and empties `outbox`, `group_links`,
-`entity_versions`, `sync_inbox` and `sync_state`. Tombstones with nobody left to inform go
-for good, game types among them: a game-type tombstone no game points at is deleted, or it
-would hold its `builtin_key` reserved against the seed for ever. Clearing the server URL
-while in a group asks, then leaves.
+`flutter_secure_storage` (`sync_credentials.dart`), **keyed by group id** since v23
+(`sync.group.<id>.deviceToken`, `….shareToken`); group id, name and device id go to a
+`sync_state` row, and `SyncStore.join` adds that row beside the others (a group joined again
+gets its row replaced: new device id, cursor back to 0, lamport kept). The pre-v23 pair
+(`sync.deviceToken`, `sync.shareToken`) is moved under the first group it is read for, then
+deleted — on start, the one membership an upgraded install has; same code on Android and on
+the web. That pair names no group (a database imported on the old version may be another
+group's), so it is moved with a flag (`sync.group.<id>.unchecked`), and the first sync pass
+under it asks `GET /groups/me` whose it is before pulling or pushing anything: the same group
+clears the flag for good; another group's token is treated as none — the group is left on this
+device, as below, and the token forgotten; no answer leaves the pass undone and the flag set
+(`GroupSession._tokenGroupConfirmed`). `SyncCredentials.nickname` holds the one nickname of
+every group (`sync.nickname`, kept when a group is cleared): *The nickname* below. Leaving a
+group (`GroupProvider.leaveGroup`; `leave()` leaves every group) revokes the device there when
+the server answers, then
+`SyncStore.leave(groupId)` turns that group's shared rows back into local ones and deletes
+that group's `outbox`, `group_links`, `entity_versions`, `game_player_aliases`, `sync_inbox` and `sync_state` rows,
+and nothing of another group's. Tombstones with nobody left to inform go for good, game types
+among them: a game-type tombstone no game points at is deleted, or it would hold its
+`builtin_key` reserved against the seed for ever — unless another group still links it (a
+player or type tombstone it still owes that group). Clearing the server URL while in a group
+asks, then leaves.
+
+**Storage that disagrees with the tokens (since v23).** `sync_state` is in the database and
+the tokens are not, so Settings → Import (or a restored backup) can bring memberships the
+secure storage holds no token for, or drop ones it does. `reconcileMemberships`
+(`sync_reconcile.dart`), run by `GroupProvider` on start before anything syncs: a group the
+database names — a membership, or a shared row, link or queue entry with no membership — and
+no token is held for is **left locally** (its games stay, as local games); a token for a group
+the database does not name is **forgotten**; a group left this way refreshes the games list.
+It pairs a membership with a token by group id only, so it cannot see that a pre-v23 token
+belongs to another group: the group check above covers that one case. Before v23 the one
+stored token was used for whatever group the database named: refused for ever, or another
+group's queue pushed under it. `test/sync/sync_reconcile_test.dart`.
 
 **Sharing the configuration by QR code (since 2026-09-26).** Settings shows a QR code carrying
 the server and the invite code, and a scanned one opens a "replace the configuration?" dialog
 that leaves and joins through `GroupProvider`: [[ConfigShare]].
 
-**Removing another device.** Settings → Group → *Devices* (`group_devices_sheet.dart`) lists
+**Removing another device.** Settings → Groups → *Devices* (`group_devices_sheet.dart`) lists
 `GET /groups/me/devices`, marks the owner, and — on the owner only — offers a revoke and a
 hand-over (*Make owner*, `PUT /groups/me/owner`) on every device but this one; this one leaves
 instead. A member that is not the owner sees the list and no action, with one exception: when
@@ -217,7 +304,7 @@ is what an uninstalled app looks like — that row offers *Claim ownership*
 (`GroupActionError.ownerActive`) is shown as a message and `isOwner` is not flipped on a
 guess; a server that predates the field sends no `dormant` and the action never appears.
 Creating a group says in one line that the role lives on this device and can be handed over
-(`groupCreatedOwnerExplain`). Settings → Group hides *New code* from a member. `GroupProvider.isOwner` is held in memory, never in the database:
+(`groupCreatedOwnerExplain`). Settings → Groups hides *New code* from a member. `GroupProvider.isOwner` is held in memory, never in the database:
 true after creating, false after joining, then refreshed from `owner_device_id`
 (`GET /groups/me`) on every start and resume, from `is_owner` whenever the list loads, and
 dropped on any 403. A server that predates owners sends neither field; every device then
@@ -226,22 +313,32 @@ the section shows the new invite code at once. The revoked device learns of it o
 request: a 401, shown as `SyncStatus.unauthorized` (its open stream closes with 1008 at the
 next push to the group or the next idle heartbeat, whichever comes first — see *WebSocket*). Its local copies of the games stay where they are.
 
-**The nickname.** A device's name in the group (`devices.label`) is what its siblings see in
-the devices list. The create and join dialogs ask for it first (`group_nickname_field`,
-`groupNicknameLabel` with the `groupNicknameHint` helper), empty, and OK stays disabled until
-every field holds a non-blank value; the values go out trimmed. Settings → Group shows it
-(`groupNicknameCurrent`) with an edit button (`group_nickname_edit`) that reuses the same field
-and calls `GroupProvider.renameDevice`, i.e. `PATCH /groups/devices/me`. The provider holds the
-label in memory only: set on create and join, from the rename's answer and from this device's
-row whenever the devices list loads, unless a rename completed while that list was in flight
-(a counter bumped by each rename). After a restart `refreshDeviceLabel` reads the list on
-start and resume, after each successful sync while the label is still unknown, and when the
-section opens, so an offline start does not leave it unknown. The dialog fields stop at 64
-**code points**, as the server counts (`maxLength` would count grapheme clusters); an
-unchanged nickname sends nothing; a 422 on rename shows the generic server error, since no
-existing string says "invalid name". A rename changes no synced row.
+**A pass across a group switch.** `GroupSession._stop` bumps that session's generation counter; a `syncNow` pass that finds it changed after its engine returns (its group left, or the server changed, meanwhile) writes neither its status nor its pending counts nor events, and the loop runs again for the queued `_rerun`. Another group's pass is another session: a leave, a join or a refusal in one changes nothing in it. Tested in `test/providers/group_provider_generation_test.dart` and `group_provider_multi_group_test.dart`.
 
-**Comment settings and usage.** Settings → Group → *Comments and usage*
+**The nickname.** A device's name in a group (`devices.label`) is what its siblings see in
+the devices list. While the device has none, the create, join and "join this group too?"
+dialogs ask for it first (`group_nickname_field`, `groupNicknameLabel` with the
+`groupNicknameHint` helper), empty, and OK stays disabled until every field holds a non-blank
+value; the values go out trimmed. Once it has one they ask nothing about it and register
+under it as it is. **One nickname for every group** (decision 8 of the multi-group plan),
+kept on the device in `SyncCredentials` (`sync.nickname`) since 2026-11-25: saved on the
+first create or join, on rename, and learnt from a devices list only by an install that holds
+none yet (one from when it was kept in memory); read on start, so it is known offline. Only
+another server's configuration, which leaves every group first, asks again (prefilled).
+Settings → Groups shows it (`groupNicknameCurrent`) with an edit button (`group_nickname_edit`) that
+reuses the field and calls `GroupProvider.renameDevice`: `PATCH /groups/devices/me` with each
+group's token. The new name is held from the start, so a pass meanwhile cannot send the old
+one back. A 422 refuses the name, and so does an error from every group (429, 401, 5xx,
+shown as the matching message): the old one is restored and nothing is stored. A group
+that cannot be reached, or answered an error while another took the name, gets it later. Each `GroupSession` remembers what its server holds (`_labelOnServer`, from
+the join, a rename's answer or its devices list), reads it once after a start, and after
+each successful pass sends the nickname where the two differ — a failed rename, or one lost
+to a restart. A list that left before a rename completed is not taken for the server's
+answer (a counter bumped by each rename). The fields stop at 64 **code points**, as the
+server counts (`maxLength` would count grapheme clusters); an unchanged nickname sends
+nothing. A rename changes no synced row.
+
+**Comment settings and usage.** Settings → Groups → *Comments and usage*
 (`group_settings_screen.dart`) shows the group's `comment_style` and `comment_language` from
 `GET /groups/me` and changes them with `PATCH /groups/me/settings` — every member may — and
 the month's spending from `GET /groups/me/usage`. `BackendClient.updateGroupSettings` has no
@@ -261,22 +358,35 @@ create screen), or later from the board menu; never undone. `SyncStore.shareGame
 (`isSyncablePlayerName`, mirroring `is_valid_player_name`: letters with their combining
 marks, digits, space, `-`, `'`, `.`) block sharing up front.
 
-**Capture — SQLite triggers, not repository code** (`sync_schema.dart`, schema v11). Every
-INSERT/UPDATE on a row with `group_id` set appends `(entity_type, entity_uuid, op)` to
-`outbox`, `op` read from `deleted_at`; players and game types are captured once they have a
-`group_links` row. Rows inserted under a shared game inherit its `group_id` through
-`*_inherit` triggers, so the repositories stay group-blind. `sync_flags.suppress` is raised
-while pulled deltas are applied, so nothing received is sent back.
+**Capture — SQLite triggers, not repository code** (`sync_schema.dart`, schema v11, rewritten
+in v23). Every INSERT/UPDATE on a row with `group_id` set appends `(entity_type, entity_uuid,
+op, group_id)` to `outbox`, `op` read from `deleted_at`; players and game types are captured
+once they have a `group_links` row — **one outbox row per group they are linked in**, so a
+local rename reaches every group. Rows inserted under a shared game inherit its `group_id`
+through `*_inherit` triggers, so the repositories stay group-blind. `sync_flags.suppress` is
+raised while pulled deltas are applied, so nothing received is sent back — nor relayed to
+another group: an edit pulled from A reaches B with the next local edit of the row (decision 3
+of the multi-group plan).
 
-**Push** (`SyncStore.preparePush`, `SyncEngine`). Outbox rows are coalesced per entity, the
-payload is built from the row as it is *now*, and a lamport is stamped from
-`sync_state.last_lamport`; a prepared row keeps its lamport and payload until the server
+**Push** (`SyncStore.preparePush`, `SyncEngine`). One group per pass: `SyncEngine` takes the
+group id with its token, and `preparePush`, `pendingCount` and `rejectedCount` read that
+group's outbox rows only (the counts sum every group without one). Outbox rows are coalesced
+per entity, the payload is built from the row as it is *now*, and a lamport is stamped from
+the group's `sync_state.last_lamport`; a prepared row keeps its lamport and payload until the server
 answers, so a retry is a `duplicate`, never a second apply. Players and game types are linked
 first: their server uuid is `uuid5(group_id, "<type>:<normalised name>")`, so every device
-computes the same identity for "Alice" and the server's unique name never collides. Batches of
+computes the same identity for "Alice" and the server's unique name never collides. A player
+keeps the link of the name it was shared under through any rename, so that name can already
+be held when a new player takes it ("Thibaut" shared, renamed "Thibaut D", a new "Thibaut"):
+`_link` then mints `uuid5(group_id, "player:<name>#<local uuid>")` for the newcomer, and
+re-sends the holder so its rename reaches the server first. Linking a player re-enqueues its live
+memberships and scores in the group, and a live membership or score whose player has no link
+yet stays queued (`player_unlinked`) instead of being dropped (since 2026-11-24). Batches of
 100, parents first (`game_type` → `player` → `game` → `game_player` → `round` → `score` →
 `game_analysis`). Strings are clipped to the server bounds. A player's delete is
-not sent: removing a player from this device's catalogue is not a group event. **A game
+not sent: removing a player from this device's catalogue is not a group event. A deleted
+player is still sent as an upsert of its last name (since 2026-11-24), so a rename made just
+before the delete reaches the group and frees the old name on the server. **A game
 type's delete is** (since 2026-09-20). Game types carry no `group_id` — they reach a group
 through `group_links` — so `DriftGameTypeRepository.delete` tombstones a type that has a
 link and hard-deletes one the group never saw (`_isLinked`,
@@ -291,29 +401,65 @@ off (since 2026-09-24).
 | Server answer | Client does |
 |---|---|
 | `applied`, `duplicate` | done; its lamport becomes the entity's known version |
-| `merged_lww` | done; the winner arrives with the next pull |
+| `merged_lww` | done; its lamport becomes the entity's known version (`markMerged`, since 2026-11-25: the server logs the losing delta, so the next pull returns it); the winner arrives with the next pull |
 | `round_number_taken` | pull, move the round to max+1, push again; `RoundRenumbered` → snackbar |
 | `score_exists`, `analysis_exists` | done; the pull adopts the server's uuid for that cell |
 | `parent_missing` | retried once, rejected the second time |
+| `lamport_reused` | every such delta of the batch collected; the group's log read **once** from seq 0 for its highest lamport (nothing applied, cursor kept) and the clock raised past it; only then each stamp cleared, so each is stamped again and pushed again in the same pass. A scan that fails leaves the rows as they were, for the next pass to do it all again; a second refusal after a scan that succeeded is rejected (since 2026-11-25) |
 | anything else | rejected, counted in Settings |
 
-**Pull** (`SyncStore.applyPulled`, one transaction per page). Own deltas skipped. Upserts
-are applied only when `(client_lamport, origin_device_id)` beats `entity_versions`; a delete
+**Pull** (`SyncStore.applyPulled`, one transaction per page). This device's own deltas
+are skipped when the database holds them (`_holdsOwn`): their version, or a later one of
+its own, is in `entity_versions` — `markSent` and `markMerged` record it for every answer
+under which the server logs a delta, `merged_lww` included —, or this group's outbox holds
+the same delta prepared and unsent (same lamport, type and server uuid, not rejected) — an
+answer that was lost. One it holds neither way is from a database that went back in time, a
+restored backup or Settings → Import, cursor and clock with it: applied by the rules below,
+like another device's (since 2026-11-25). A pulled game upsert that lands on a game this
+database holds as a local one (restored from before it was shared, or a group left then
+joined again) moves the game and its live rows into the group, as sharing does, under
+suppression (`_moveGameInto`). Every other upsert is
+applied only when `(client_lamport, origin_device_id)` beats `entity_versions`; a delete
 always applies, tombstones the row and its children, and drops pending outbox rows for it.
 A pulled player or game type links to the local one of the same name or is created. A
 pulled `game_type` delete tombstones the linked local row — unless a live game still plays
 it, which may be a local game the group never saw, and then the row stays (`_applyGameType`).
-An upsert for a type this device has already tombstoned is ignored, as on the server. A delta
-whose parent is not local yet waits in `sync_inbox`, replayed after every page. The local
-lamport is raised past every lamport seen.
+An upsert for a type this device has already tombstoned is ignored, as on the server.
+**A membership** (`_applyGamePlayer`, since 2026-11-25) is matched by its uuid — its own
+row, or the row it was merged into (`game_player_aliases`, schema v24): an upsert of a
+tombstoned one changes nothing, whatever its lamport, and a delete of one leaves the player
+added back since alone. A player removed and added back is a new membership under a new uuid
+([[Schema]]), inserted beside the tombstone. A uuid never seen here is merged into the pair's
+live row — the same player added on two devices, each under its own uuid — and the alias
+kept, or, with none, inserted. A uuid seen with no row nor alias (merged before v24), and the
+delete of a uuid never seen (added and removed elsewhere before a sync), reach the live row
+only while the pair holds no tombstone. A score pulled for a player whose
+membership was removed, with none live, is dropped rather than queued: a membership added
+back later pushes its own scores after itself.
+**A pre-v24 device in the group** still revives the tombstoned row when it pulls a membership
+added back, under the old uuid; its later edit or removal of that player goes out under that
+uuid, which v24 devices hold as a tombstone and ignore. Nothing on the v24 side can tell that
+from a stale edit, so the devices disagree until it upgrades
+(`wip/todo_nr/2026-11-25-a-pre-v24-device-revives-a-removed-membership.md`). A delta
+whose parent is not local yet waits in `sync_inbox` under its group, replayed after every page
+of that group's pull only. Versions are recorded under the group they were learnt in. The
+local lamport is raised past every lamport seen.
 
 **A game deleted elsewhere while open** closes its board: `GameProvider.refreshFromSync`
 notices the current game is gone and the board pops with a snackbar naming it.
 
-**Triggers** (`GroupProvider`): local writes (Drift table updates, debounced 1 s), the
-WebSocket `new_seq` signal (`sync_stream.dart`, fresh ticket per connection, backoff 1 s →
-60 s), app resume, a 60 s poll, and "Sync now". A 401 shows "no longer accepted"; no answer
-shows "offline" and keeps the outbox.
+**Triggers**, per group (`GroupSession`): a local write that queued a change for it (Drift
+table updates, debounced 1 s, then `SyncStore.groupsWithPending` — a write wakes only the
+groups it queued for), its WebSocket `new_seq` signal (`sync_stream.dart`, fresh ticket per
+connection, backoff 1 s → 60 s), app resume, a 60 s poll, and "Sync now" (every group). A 401
+shows "no longer accepted"; no answer shows "offline" and keeps the outbox. An insert made
+through `_insertRow` is not reported by Drift, so it waits for the next trigger
+(`wip/todo_nr/2026-11-25-a-repository-insert-does-not-wake-sync.md`).
+
+### Several groups (since 2026-11-25)
+
+One `GroupSession` per membership, at most five, one server and one nickname for all:
+[[MultiGroup]].
 
 ### Write path on a device
 
@@ -352,6 +498,10 @@ shows "offline" and keeps the outbox.
 > delta.origin_device_id)` is greater than the pair last applied for that entity, and
 > discard it entirely otherwise. This is client design, not an implemented fact — there is
 > no client.
+>
+> **Status: Outdated** (2026-11-25) — step (a) is not the rule either: an own delta is
+> skipped only when the database holds it, and one it does not (a restored backup, an
+> import) is applied like another device's. See **Pull** under *The client*.
 
 ### WebSocket — signal only
 
@@ -398,6 +548,117 @@ closed with 1013 before `accept()`. The counter is process memory too (`_open_st
 `cost_cents`), `change_log`, `rate_limits`. Colour columns are `BIGINT`.
 
 ## Decisions & History
+
+- **A pulled membership upsert keeps the delete (2026-11-25, `fix/pulled-membership-keeps-delete`).**
+  `_applyGamePlayer` matched the `(game, player)` row tombstones included and cleared
+  `deleted_at`: an edit the removal had beaten, pulled under a higher lamport (the editing
+  device's clock was ahead), brought the player back on the device that removed it and on no
+  other. The other `_apply…` branches already skipped a tombstone. Leaving it tombstoned meant
+  a player added back needs a new uuid, so v24 lets a second row exist ([[Schema]]); the
+  re-add had in fact never worked on a shared game — the v9 index refused the insert.
+
+- **A restored database applies the own deltas it never stamped (2026-11-25,
+  `fix/restored-device-own-deltas`).** The pull skipped every delta whose origin was this
+  device, on the assumption that the database had sent it. A restored backup or an import
+  brings back its cursor and clock, so the next pull returns the edits this device pushed
+  since — and skipped them: the rows stayed old here, and the row's next local edit, stamped
+  past the log, pushed the old values back over the group's. Two fixes were weighed.
+  *Marking a restore* and applying own deltas on the first pull after it was rejected: an
+  import can set a flag, but an Android auto-backup restore or a copied file cannot be seen
+  from inside the database, and the pull after it would still need a test for the own
+  deltas it does hold. Chosen: the test alone, with no flag and no schema change — an own
+  delta is skipped when `entity_versions` holds its version or a later one of this device's,
+  or when this group's outbox holds the same delta prepared and unsent (lamport, type and
+  server uuid; not rejected): a row whose answer was lost keeps its lamport, perhaps with a
+  newer local edit queued behind it. Sent rows are left out, so the read stays on the
+  `(group_id, sent_at)` index — which holds only because every answer under which the
+  server logs a delta records its version: `markSent` for `applied` and `duplicate`, and
+  `markMerged` for `merged_lww`, which the server logs too. The independent review of #293
+  found that `merged_lww` recorded nothing: the losing edit came back on the next pull, not
+  held, and beat the lower-lamport delete that had won (a removed player back on this device
+  only). Anything else is applied as another device's delta would be: an upsert by LWW, a
+  delete always. A version learnt from another device does not make an own delta "held", or
+  a delete made offline after that device's write would be lost here. Lamports are per
+  group, so the outbox test is per group. The same review found a game shared after the
+  backup coming back half-shared — the game row and its older rounds local, the newer ones
+  in the group — so a pulled game upsert on a local game moves it and its live rows into the
+  group (`_moveGameInto`, shared with `shareGame`). Real-server tests:
+  `test/sync/sync_multi_group_backend_test.dart`, *a restored database* and *merged_lww*.
+  **With `wip/todo_nr/2026-11-25-an-imported-database-keeps-another-devices-id.md`** (a
+  database exported on X and imported on Y keeps X's `device_id`): X's later deltas used
+  to be skipped on Y as Y's own, all of them; now each is applied unless Y holds its version
+  or a later one of "its own" (Y's pushes, recorded under X's id), or Y's outbox holds the
+  very same delta unsent. Matching the uuid and type, not the lamport alone, matters here:
+  both devices stamp from the same restored clock, so their lamports overlap, and a lamport
+  match would hide X's edit behind an unrelated one of Y's. Still partial — an X edit of an
+  entity Y pushed later under a higher lamport stays hidden — and the entry stays open: its
+  fix (take the token's device id, cursor back to 0) is still needed. That fix must reckon
+  with this one: its replay from 0 returns Y's own pushes, which `markSent` recorded under
+  X's id, and `_holdsOwn` matches a version by the membership's device id.
+- **A reused lamport is refused, not deduplicated (2026-11-25, `test/sync-adversarial-api`).**
+  Dedup answered `duplicate` to anything under a logged `(device, lamport)`, so a device
+  restored from a backup, re-stamping lamports it had already used, lost each new edit and
+  recorded it as sent. Three answers were weighed. Keeping `duplicate` is the silent loss.
+  Applying the new payload under a fresh server-side lamport would break the order the
+  pulling devices compute from `(client_lamport, origin_device_id)` — the server does not
+  own that clock. Chosen: compare with the logged delta, keep `duplicate` for a true retry,
+  and answer `rejected` / `lamport_reused` otherwise, so only the client re-stamps. An
+  existing client files the code under *anything else*: rejected and counted in Settings
+  rather than marked sent — the edit is still not on the server, but it is visible, and the
+  row's next local edit is stamped after a pull, which raises `last_lamport` past every
+  lamport seen, this device's own included. That is also why a pull-first pass rarely
+  reuses one at all. No change to `DeltaResult` (no hint of the lamport to pass): the pull
+  already carries it. The client side: `wip/done/2026-11-25-client-restamps-on-lamport-reused.md`,
+  below.
+- **`lamport_reused` reads the log from seq 0, not from the cursor (2026-11-25,
+  `feat/multi-group-sync-sessions`).** The entry proposed clearing the stamp and pulling. A
+  real-server test showed why that cannot work: the cursor and the clock live in one
+  `sync_state` row, so a whole database restored brings both back, and the pull the pass
+  starts with lifts the clock past this device's own later deltas before anything is
+  stamped — nothing is reused. The code arises only when the clock is behind its own cursor,
+  and then the lamports it missed are *before* the cursor, where a pull does not look. So the
+  engine pages through the group's log from seq 0 for its highest lamport, applying nothing
+  and moving no cursor, then stamps again. A whole-log read is acceptable for an event this
+  rare; a second refusal in a row is rejected rather than looped. The independent review of
+  #292 found two holes in the first cut, both fixed there: the stamp was cleared *before*
+  the scan, so a scan cut short left the clock low, the next stamp was refused again and
+  the edit rejected for good — the scan now comes first and a failed one changes nothing;
+  and a batch of 100 refused deltas read the log 100 times — once per batch now.
+- **Values are checked against their column before the driver sees them (2026-11-25).**
+  The adversarial suite found five pushes that answered 500 — a string in a boolean column,
+  a number in a timestamp one, a lamport or `since_seq` past BIGINT, and on Postgres a NUL
+  byte or a lone surrogate — and a 500 is worse than a rejection for this client: it resends
+  the same batch on every pass, so one bad row stalls the outbox for good. A malformed
+  timestamp string was worse still: dropped from the row, kept in the log, and thrown on by
+  `DateTime.parse` on every device that pulled it. The timestamp shape is Dart's, not
+  Python's `fromisoformat`, which also takes week dates the app cannot read. An integer 0 or
+  1 in a boolean column used to be stored as a boolean and logged as a number the app reads
+  as false; it is refused now. The client sends none of these.
+- **`name_normalized`: the app's own when plausible, derived otherwise (2026-11-25).** A
+  first cut derived it always with Python's `strip().lower()`; the independent review of
+  #291 found that this is not the app's `normalizeName` — Python applies the final sigma
+  and turns "İ" into two code points, the Dart VM does neither, the PWA (JavaScript) does
+  both — so "ΝΙΚΟΣ" and a new "Νικος", two players on the device, became `name_taken`, and
+  a 32-character name with "İ" outgrew its column. Replicating Dart exactly was rejected:
+  there are two Darts. The server keeps the client's value when it folds to the name, and
+  derives the VM's only when it is absent or names someone else.
+- **The sync storage tells groups apart (2026-11-25, `feat/multi-group-storage`).** Schema
+  v23 gives `outbox`, `sync_inbox` and `entity_versions` a `group_id`, so a device can hold
+  several memberships before the app lets it. A player or game type is one local row linked
+  into each group (the user's decision 2), so its capture is one outbox row per link, not one
+  row the first group's push would consume. `entity_versions` keeps its key: the uuid there is
+  the server's, which one group alone holds. Credentials are keyed by group id, and the old
+  pair is claimed by the one membership on first read. The reconciliation on start is new
+  with it: an import used to pair any database with the one token on the device, which is
+  the "sync that 401s for ever" — or worse, a push into the wrong group. The review of #290
+  found the one case the reconciliation cannot see — the pre-v23 pair, which names no group,
+  claimed by a group an old-version import brought — hence the one-off `GET /groups/me` check
+  before the first pass under it, rather than trusting the first group read.
+
+- **`max_rounds` follows `keypad_shortcut`, not `rules_slug` (2026-11-17, `feat/max-rounds-chouineurs`).**
+  A null is pushed as a clear because emptying the field is a choice, unlike a wiped slug;
+  an absent key is "no opinion", so an older peer cannot clear it. The seed is derived for a
+  built-in inserted from a delta without the key, so no NULL nobody chose is ever pushed.
 
 - **Hand-written delta-log over CRDTs or a managed sync product.** Roughly 500 LOC of
   backend and 500 of client, fully debuggable, and the log doubles as audit trail,
@@ -451,6 +712,18 @@ closed with 1013 before `accept()`. The counter is process memory too (`_open_st
   true for game types the moment their names became localized, so built-in types hash their
   `builtin_key` instead. Translating the rows in place was the alternative and it fails the
   same way: two devices, two locales, two names, two rows.
+- **A name already linked no longer leaves a player unsynced (2026-11-24).** In production a
+  shared game showed six players on the phone that ran it and five everywhere else: `_link`
+  returned silently when another local row held the name's uuid, and `preparePush` then
+  deleted the newcomer's memberships and scores from the outbox, since `_build` found no link.
+  The newcomer always takes an identity of its own. Handing it the holder's was rejected,
+  even for a deleted holder: since a player's delete never travels, the server row is still
+  the old person, and the hand-over renamed them into the newcomer on every other device; it
+  also cut the link the holder's pending membership deletes are built from (both found by
+  the independent review of #286). For the same reason a deleted player now sends its last
+  name: otherwise a rename followed by a delete left the old name taken on the server, and
+  the newcomer was refused `name_taken`. Game types keep the old
+  first-link rule; their deletes travel, see the 2026-09-20 re-created-type `wip/` entry.
 - **Players merge by name through a deterministic uuid (2026-09-13).** Chosen with the user
   over separate group players: stats stay keyed on the local global player, and two devices
   that both have "Alice" converge without a join-time reconciliation step.

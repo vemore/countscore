@@ -733,11 +733,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get shareTokenHint => 'Cole o código enviado por um membro do grupo';
 
   @override
-  String groupCurrent(String name) {
-    return 'Grupo: $name';
-  }
-
-  @override
   String get shareTokenExplain =>
       'Envie este código aos dispositivos que devem entrar no grupo. Quem o tiver pode entrar.';
 
@@ -758,18 +753,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get groupLeave => 'Sair do grupo';
 
   @override
-  String get groupLeaveConfirm =>
-      'Este dispositivo sai do grupo. Os jogos partilhados ficam neste dispositivo, mas deixam de ser sincronizados.';
-
-  @override
   String get groupLeft => 'Saiu do grupo';
 
   @override
   String get groupJoined => 'Entrou no grupo';
-
-  @override
-  String get clearServerLeavesGroup =>
-      'Apagar o servidor faz sair do grupo. Os jogos partilhados ficam neste dispositivo.';
 
   @override
   String get syncNow => 'Sincronizar';
@@ -1583,6 +1570,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'O proprietário do grupo deu sinal recentemente: não é possível assumir a propriedade.';
 
   @override
+  String groupErrorTooManyGroups(int max) {
+    return 'Este dispositivo já está no número máximo de grupos ($max). Saia de um primeiro.';
+  }
+
+  @override
   String get groupCreatedOwnerExplain =>
       'Grupo criado. Este dispositivo é o proprietário; esse papel pode ser passado para outro em Dispositivos.';
 
@@ -1678,11 +1670,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String replaceConfigLeavesGroup(String name) {
-    return 'Este dispositivo vai sair do grupo $name. Os seus jogos ficam neste dispositivo.';
-  }
-
-  @override
   String get replaceConfigConfirm => 'Substituir';
 
   @override
@@ -1716,4 +1703,119 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get joinLinkContinueHere => 'Continuar no navegador';
+
+  @override
+  String get gameTypeMaxRounds => 'Número máximo de rodadas';
+
+  @override
+  String get gameTypeMaxRoundsHelper => 'Deixe vazio para não limitar';
+
+  @override
+  String gameTypeMaxRoundsRange(int min, int max) {
+    return 'Entre $min e $max rodadas';
+  }
+
+  @override
+  String gameRulesEndMaxRounds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'A partida termina após $count rodadas',
+      one: 'A partida termina após $count rodada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String gameRulesEndOrMaxRounds(String condition, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$condition, ou após $count rodadas',
+      one: '$condition, ou após $count rodada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String boardRoundProgress(int current, int total) {
+    return 'Rodada $current de $total';
+  }
+
+  @override
+  String get gameTypeNameChouineurs => 'Chouineurs';
+
+  @override
+  String get gameTypeNameChouineursSortKey => 'Chouineurs';
+
+  @override
+  String get groupsSection => 'Grupos';
+
+  @override
+  String groupsMaxReached(int max) {
+    return 'Número máximo de grupos atingido ($max): saia de um para criar ou entrar em outro.';
+  }
+
+  @override
+  String groupLeaveConfirmNamed(String name) {
+    return 'Este dispositivo sai do grupo $name. Os jogos partilhados ficam neste dispositivo, mas deixam de ser sincronizados. Os seus outros grupos não mudam.';
+  }
+
+  @override
+  String clearServerLeavesGroups(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Apagar o servidor faz sair dos $count grupos. Os jogos partilhados ficam neste dispositivo.',
+      one: 'Apagar o servidor faz sair do grupo. Os jogos partilhados ficam neste dispositivo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String replaceConfigLeavesGroups(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Este dispositivo vai sair destes $count grupos (os jogos continuam neste dispositivo):',
+      one: 'Este dispositivo vai sair deste grupo (os jogos continuam neste dispositivo):',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get joinGroupTooTitle => 'Entrar também neste grupo?';
+
+  @override
+  String joinGroupTooBody(String code) {
+    return 'Este dispositivo vai entrar no grupo do código de convite $code, no mesmo servidor. Continua nos grupos atuais:';
+  }
+
+  @override
+  String get joinGroupTooConfirm => 'Entrar';
+
+  @override
+  String joinLinkAlreadyMember(String name) {
+    return 'Este dispositivo já está no grupo $name: nada muda.';
+  }
+
+  @override
+  String get newGameShareWith => 'Partilhar com';
+
+  @override
+  String get newGameLocalOnly => 'Só neste dispositivo';
+
+  @override
+  String get newGameLocalSubtitle => 'O jogo fica neste dispositivo.';
+
+  @override
+  String get shareGameChooseGroup =>
+      'Com qual grupo partilhar este jogo? O jogo, os seus jogadores, pontuações e comentários serão enviados para lá. A partilha não pode ser anulada.';
+
+  @override
+  String gameSharedWith(String name) {
+    return 'Partilhado com $name';
+  }
 }

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import '../../models/keypad_shortcut.dart';
+import '../../models/game_type.dart';
 import '../backend_client.dart';
 import '../drift/database.dart';
 import '../schema_steps.dart';
@@ -10,7 +10,7 @@ import '../uuid.dart';
 import 'sync_ids.dart';
 import 'sync_schema.dart';
 
-/// The group this device is in, as `sync_state` records it.
+/// One group this device is in, as its `sync_state` row records it.
 typedef SyncMembership = ({
   String groupId,
   String groupName,
@@ -23,6 +23,7 @@ typedef SyncMembership = ({
 class PreparedDelta {
   PreparedDelta({
     required this.outboxId,
+    required this.groupId,
     required this.entityType,
     required this.entityUuid,
     required this.op,
@@ -32,6 +33,9 @@ class PreparedDelta {
   });
 
   final int outboxId;
+
+  /// The group the outbox row is queued for (schema v23).
+  final String groupId;
   final String entityType;
 
   /// The uuid the server knows: the local one, or for players and game types the
@@ -102,6 +106,39 @@ String? _insertedKeypadShortcut(Map<String, dynamic> p, String? builtinKey) {
       keypadShortcutSeeds()[builtinKey];
 }
 
+/// A round limit as pulled: an int within the model's bounds
+/// ([GameType.maxRoundsMin] to [GameType.maxRoundsMax]), or null for anything
+/// else. The server refuses a value out of bounds (`delta_bounds.py`), so this
+/// is only a guard against a payload no server should have logged.
+int? _pulledMaxRounds(Object? raw) => raw is int &&
+        raw >= GameType.maxRoundsMin &&
+        raw <= GameType.maxRoundsMax
+    ? raw
+    : null;
+
+/// The push side of `game_types.max_rounds`: a null as a clear, a value
+/// within bounds as it is, and anything else omitted — the pattern of
+/// [_keypadShortcutPayload].
+Map<String, Object?> _maxRoundsPayload(Object? raw) {
+  if (raw == null) return const {'max_rounds': null};
+  final limit = _pulledMaxRounds(raw);
+  return limit == null ? const {} : {'max_rounds': limit};
+}
+
+/// The round limit a game type inserted from a pulled delta gets — the
+/// pattern of [_insertedKeypadShortcut]:
+///
+/// - an explicit null is the group's own "no limit", kept;
+/// - a readable value, as it is;
+/// - no key at all — a device that predates schema v22 — or a value out of
+///   bounds: the limit derived from the built-in key (`maxRoundsSeeds()`, 4
+///   for Chouineurs) and NULL for a user's type. A NULL there would be pushed
+///   by the next local edit as a clear nobody chose.
+int? _insertedMaxRounds(Map<String, dynamic> p, String? builtinKey) {
+  if (p.containsKey('max_rounds') && p['max_rounds'] == null) return null;
+  return _pulledMaxRounds(p['max_rounds']) ?? maxRoundsSeeds()[builtinKey];
+}
+
 const _rank = {
   'game_type': 0,
   'player': 1,
@@ -122,34 +159,55 @@ class SyncStore {
 
   // ── Membership ────────────────────────────────────────────────────────────
 
-  Future<SyncMembership?> membership() async {
+  static SyncMembership _membershipOf(QueryRow row) => (
+        groupId: row.data['group_id'] as String,
+        groupName: (row.data['group_name'] as String?) ?? '',
+        deviceId: row.data['device_id'] as String,
+        lastServerSeq: row.data['last_server_seq'] as int,
+        lastLamport: row.data['last_lamport'] as int,
+      );
+
+  /// Every group this device is in, in the order it joined them. A `sync_state`
+  /// row with no device (the v6 shape, never joined) is not a membership.
+  Future<List<SyncMembership>> memberships() async => [
+        for (final row in await _db
+            .customSelect('SELECT * FROM sync_state WHERE device_id IS NOT NULL ORDER BY rowid')
+            .get())
+          _membershipOf(row),
+      ];
+
+  /// The membership of [groupId], or with no argument the first one joined —
+  /// what a caller that still handles a single group reads.
+  Future<SyncMembership?> membership([String? groupId]) async {
     final row = await _db
-        .customSelect('SELECT * FROM sync_state WHERE device_id IS NOT NULL LIMIT 1')
+        .customSelect(
+          groupId == null
+              ? 'SELECT * FROM sync_state WHERE device_id IS NOT NULL ORDER BY rowid LIMIT 1'
+              : 'SELECT * FROM sync_state WHERE device_id IS NOT NULL AND group_id = ?',
+          variables: [if (groupId != null) Variable(groupId)],
+        )
         .getSingleOrNull();
-    if (row == null) return null;
-    return (
-      groupId: row.data['group_id'] as String,
-      groupName: (row.data['group_name'] as String?) ?? '',
-      deviceId: row.data['device_id'] as String,
-      lastServerSeq: row.data['last_server_seq'] as int,
-      lastLamport: row.data['last_lamport'] as int,
-    );
+    return row == null ? null : _membershipOf(row);
   }
 
-  /// Records a fresh membership. One group per device: any previous state goes.
-  Future<void> join(GroupMembership m) async {
-    await _db.transaction(() async {
-      await _db.customStatement('DELETE FROM sync_state');
-      await _db.customStatement(
+  /// Records a membership, beside the ones this device already has. Joining a
+  /// group again under a new registration replaces that group's row: the new
+  /// device id, the cursor back to 0 (a pull from the start is idempotent), and
+  /// the lamport kept, so this device's next writes still sort after its last.
+  /// The group's links, queue and versions are kept, and so is every other
+  /// group's row.
+  Future<void> join(GroupMembership m) => _db.customStatement(
         'INSERT INTO sync_state (group_id, group_name, device_id, last_server_seq, last_lamport) '
-        'VALUES (?, ?, ?, 0, 0)',
+        'VALUES (?, ?, ?, 0, 0) ON CONFLICT (group_id) DO UPDATE SET '
+        'group_name = excluded.group_name, device_id = excluded.device_id, last_server_seq = 0',
         [m.groupId, m.groupName, m.deviceId],
       );
-    });
-  }
 
-  /// Turns every shared row of [groupId] back into a local one and forgets all
-  /// sync bookkeeping. Tombstones have nobody left to inform, so they go for good.
+  /// Turns every shared row of [groupId] back into a local one and forgets that
+  /// group's sync bookkeeping — its `sync_state` row, links, queue, quarantine
+  /// and versions. Its tombstones have nobody left to inform, so they go for
+  /// good, unless another group still links them. Every other group is left as
+  /// it was.
   Future<void> leave(String groupId) async {
     await _db.transaction(() async {
       await _setSuppress(true);
@@ -163,23 +221,56 @@ class SyncStore {
             'UPDATE $table SET group_id = NULL WHERE group_id = ?', [groupId]);
       }
       // Global players tombstoned only because a shared membership held them.
+      // One another group still links keeps its tombstone: its last name is
+      // still owed to that group (`_build`).
       await _db.customStatement(
         'DELETE FROM players WHERE deleted_at IS NOT NULL AND id NOT IN '
-        '(SELECT player_id FROM game_players)',
+        '(SELECT player_id FROM game_players) AND uuid NOT IN ($_linkedElsewhere)',
+        ['player', groupId],
       );
-      // A game type is only ever tombstoned for the group's sake (a local delete
+      // A game type is only ever tombstoned for a group's sake (a local delete
       // is a hard one). With the group gone the stamp has nobody to inform, and
-      // it would otherwise keep its `builtin_key` reserved against the seed.
+      // it would otherwise keep its `builtin_key` reserved against the seed —
+      // unless another group links the type and still has its delete to hear.
       await _db.customStatement(
         'DELETE FROM game_types WHERE deleted_at IS NOT NULL AND id NOT IN '
-        '(SELECT gameTypeId FROM games WHERE gameTypeId IS NOT NULL)',
+        '(SELECT gameTypeId FROM games WHERE gameTypeId IS NOT NULL) '
+        'AND uuid NOT IN ($_linkedElsewhere)',
+        ['game_type', groupId],
       );
-      for (final table in ['outbox', 'group_links', 'entity_versions', 'sync_inbox', 'sync_state']) {
-        await _db.customStatement('DELETE FROM $table');
+      for (final table in [
+        'outbox', 'group_links', 'entity_versions', 'game_player_aliases', 'sync_inbox', //
+        'sync_state',
+      ]) {
+        await _db.customStatement('DELETE FROM $table WHERE group_id = ?', [groupId]);
       }
       await _setSuppress(false);
     });
   }
+
+  /// The groups a shared row, a link or a bookkeeping row names without a
+  /// membership to go with it: what an import of a database cut in the middle
+  /// of a leave, or edited by hand, can hold. `reconcileMemberships` leaves
+  /// them.
+  Future<List<String>> groupsWithoutMembership() async {
+    final named = [
+      for (final table in [
+        'games', 'game_players', 'rounds', 'scores', 'game_analyses', //
+        'group_links', 'outbox', 'sync_inbox', 'entity_versions', 'game_player_aliases',
+      ])
+        'SELECT group_id FROM $table WHERE group_id IS NOT NULL',
+    ].join(' UNION ');
+    final rows = await _db
+        .customSelect('SELECT group_id FROM ($named) WHERE group_id NOT IN '
+            '(SELECT group_id FROM sync_state WHERE device_id IS NOT NULL) ORDER BY group_id')
+        .get();
+    return [for (final r in rows) r.data['group_id'] as String];
+  }
+
+  /// The local uuids of one entity type linked into a group other than the
+  /// one being left. Arguments: the entity type, the group being left.
+  static const _linkedElsewhere =
+      'SELECT local_uuid FROM group_links WHERE entity_type = ? AND group_id <> ?';
 
   // ── Sharing ───────────────────────────────────────────────────────────────
 
@@ -200,27 +291,31 @@ class SyncStore {
   /// triggers enqueue each row as its `group_id` changes.
   Future<void> shareGame(int gameId, String groupId) async {
     await _db.transaction(() async {
-      await _db.customStatement(
-          'UPDATE games SET group_id = ? WHERE id = ? AND group_id IS NULL',
-          [groupId, gameId]);
-      for (final table in ['game_players', 'rounds', 'game_analyses']) {
-        await _db.customStatement(
-          'UPDATE $table SET group_id = ? WHERE gameId = ? AND group_id IS NULL '
-          'AND deleted_at IS NULL',
-          [groupId, gameId],
-        );
-      }
-      await _db.customStatement(
-        'UPDATE scores SET group_id = ? WHERE group_id IS NULL AND deleted_at IS NULL '
-        'AND roundId IN (SELECT id FROM rounds WHERE gameId = ?)',
-        [groupId, gameId],
-      );
+      await _moveGameInto(gameId, groupId);
       // A local tombstone under a game that was never shared has nothing to tell.
       await _db.customStatement(
           'DELETE FROM scores WHERE group_id IS NULL AND deleted_at IS NOT NULL '
           'AND roundId IN (SELECT id FROM rounds WHERE gameId = ?)',
           [gameId]);
     });
+  }
+
+  /// Sets [groupId] on a local game and on its live rows that have none.
+  Future<void> _moveGameInto(int gameId, String groupId) async {
+    await _db.customStatement(
+        'UPDATE games SET group_id = ? WHERE id = ? AND group_id IS NULL', [groupId, gameId]);
+    for (final table in ['game_players', 'rounds', 'game_analyses']) {
+      await _db.customStatement(
+        'UPDATE $table SET group_id = ? WHERE gameId = ? AND group_id IS NULL '
+        'AND deleted_at IS NULL',
+        [groupId, gameId],
+      );
+    }
+    await _db.customStatement(
+      'UPDATE scores SET group_id = ? WHERE group_id IS NULL AND deleted_at IS NULL '
+      'AND roundId IN (SELECT id FROM rounds WHERE gameId = ?)',
+      [groupId, gameId],
+    );
   }
 
   Future<String?> groupOfGame(int gameId) async {
@@ -231,24 +326,45 @@ class SyncStore {
 
   // ── Push ──────────────────────────────────────────────────────────────────
 
-  /// Number of local changes not yet accepted by the server.
-  Future<int> pendingCount() async {
+  /// Number of local changes not yet accepted by the server: in [groupId], or
+  /// summed over every group when none is given. A change queued for two groups
+  /// counts once in each.
+  Future<int> pendingCount({String? groupId}) async {
     final row = await _db
-        .customSelect('SELECT COUNT(DISTINCT entity_type || entity_uuid) AS c FROM outbox '
-            'WHERE sent_at IS NULL AND rejected_at IS NULL')
+        .customSelect(
+          'SELECT COUNT(DISTINCT group_id || entity_type || entity_uuid) AS c FROM outbox '
+          'WHERE sent_at IS NULL AND rejected_at IS NULL${_inGroup(groupId)}',
+          variables: [if (groupId != null) Variable(groupId)],
+        )
         .getSingle();
     return row.data['c'] as int;
   }
 
-  /// Number of local changes the server refused for good.
-  Future<int> rejectedCount() async {
+  /// Number of local changes the server refused for good: in [groupId], or in
+  /// every group when none is given.
+  Future<int> rejectedCount({String? groupId}) async {
     final row = await _db
-        .customSelect('SELECT COUNT(*) AS c FROM outbox WHERE rejected_at IS NOT NULL')
+        .customSelect(
+          'SELECT COUNT(*) AS c FROM outbox WHERE rejected_at IS NOT NULL${_inGroup(groupId)}',
+          variables: [if (groupId != null) Variable(groupId)],
+        )
         .getSingle();
     return row.data['c'] as int;
   }
 
-  /// Turns captured outbox rows into deltas: coalesces several writes to one
+  static String _inGroup(String? groupId) => groupId == null ? '' : ' AND group_id = ?';
+
+  /// The groups with changes waiting to be pushed: what a local write wakes.
+  Future<Set<String>> groupsWithPending() async => {
+        for (final row in await _db
+            .customSelect('SELECT DISTINCT group_id FROM outbox WHERE sent_at IS NULL '
+                'AND rejected_at IS NULL AND group_id IS NOT NULL')
+            .get())
+          row.data['group_id'] as String,
+      };
+
+  /// Turns [m]'s captured outbox rows into deltas — another group's queue is
+  /// not read: coalesces several writes to one
   /// entity, builds each payload from the row as it is now, links players and
   /// game types into the group, and stamps a lamport. A delta prepared once keeps
   /// its lamport and payload until the server has answered, so a retry after a
@@ -258,11 +374,14 @@ class SyncStore {
       await _ensureLinks(m.groupId);
 
       final fresh = await _db
-          .customSelect('SELECT * FROM outbox WHERE sent_at IS NULL AND rejected_at IS NULL '
-              'AND client_lamport = 0 ORDER BY id')
+          .customSelect(
+            'SELECT * FROM outbox WHERE group_id = ? AND sent_at IS NULL '
+            'AND rejected_at IS NULL AND client_lamport = 0 ORDER BY id',
+            variables: [Variable(m.groupId)],
+          )
           .get();
       final seen = <String>{};
-      var lamport = (await membership())?.lastLamport ?? m.lastLamport;
+      var lamport = (await membership(m.groupId))?.lastLamport ?? m.lastLamport;
       for (final row in fresh) {
         final id = row.data['id'] as int;
         final type = row.data['entity_type'] as String;
@@ -276,6 +395,7 @@ class SyncStore {
           await _db.customStatement('DELETE FROM outbox WHERE id = ?', [id]);
           continue;
         }
+        if (built.error == _playerUnlinked) continue; // stays queued, see _build
         if (built.error != null) {
           await _reject(id, built.error!);
           continue;
@@ -295,8 +415,11 @@ class SyncStore {
           'UPDATE sync_state SET last_lamport = ? WHERE group_id = ?', [lamport, m.groupId]);
 
       final ready = await _db
-          .customSelect('SELECT * FROM outbox WHERE sent_at IS NULL AND rejected_at IS NULL '
-              'AND client_lamport > 0')
+          .customSelect(
+            'SELECT * FROM outbox WHERE group_id = ? AND sent_at IS NULL '
+            'AND rejected_at IS NULL AND client_lamport > 0',
+            variables: [Variable(m.groupId)],
+          )
           .get();
       final deltas = [
         for (final row in ready)
@@ -304,6 +427,7 @@ class SyncStore {
             final stored = jsonDecode(row.data['payload'] as String) as Map<String, dynamic>;
             return PreparedDelta(
               outboxId: row.data['id'] as int,
+              groupId: m.groupId,
               entityType: row.data['entity_type'] as String,
               entityUuid: stored['uuid'] as String,
               op: row.data['op'] as String,
@@ -326,17 +450,47 @@ class SyncStore {
     await _db.transaction(() async {
       await _db.customStatement(
           'UPDATE outbox SET sent_at = ? WHERE id = ?', [_nowMs(), d.outboxId]);
-      await _recordVersion(d.entityType, d.entityUuid, d.lamport, deviceId);
+      await _recordVersion(d.groupId, d.entityType, d.entityUuid, d.lamport, deviceId);
     });
   }
 
-  /// The server kept a newer write, or the conflict is resolved some other way:
-  /// done, but the version stays whatever the winner's pull will bring.
+  /// The server answered `merged_lww`: a newer write, or a delete, holds the
+  /// entity. Done — and the server **logs** the losing delta all the same
+  /// (`backend/app/routes/sync.py`, `push`), so the next pull returns it as
+  /// this device's own: its version is recorded, as [markSent] does, so the
+  /// pull knows it holds it ([_holdsOwn]) rather than applying it over the
+  /// winner — a delete pulled just before, say. The winner, whose pair beats
+  /// this one on the server, still beats it here.
+  Future<void> markMerged(PreparedDelta d, String deviceId) async {
+    await _db.transaction(() async {
+      await _db.customStatement(
+          'UPDATE outbox SET sent_at = ? WHERE id = ?', [_nowMs(), d.outboxId]);
+      await _recordVersion(d.groupId, d.entityType, d.entityUuid, d.lamport, deviceId);
+    });
+  }
+
+  /// The conflict is resolved some other way (a renumbered round, an adopted
+  /// cell or row): done, and nothing was logged, so the version stays whatever
+  /// the pull brings.
   Future<void> markSuperseded(PreparedDelta d) => _db.customStatement(
       'UPDATE outbox SET sent_at = ? WHERE id = ?', [_nowMs(), d.outboxId]);
 
   /// Refused for good; kept so the UI can count it.
   Future<void> markRejected(PreparedDelta d, String reason) => _reject(d.outboxId, reason);
+
+  /// Refused as `lamport_reused`: this device had already logged another delta
+  /// under that lamport (its clock went back — a restored backup). The stamp
+  /// is cleared, so the next [preparePush] stamps it again past
+  /// `sync_state.last_lamport` and rebuilds the payload from the row as it is
+  /// now; the reason is kept, so a second refusal reads as one.
+  Future<void> markRestamp(PreparedDelta d, String reason) => _db.customStatement(
+      'UPDATE outbox SET client_lamport = 0, reject_reason = ? WHERE id = ?',
+      [reason, d.outboxId]);
+
+  /// Lifts [groupId]'s clock to [lamport] at least.
+  Future<void> raiseLamport(String groupId, int lamport) => _db.customStatement(
+      'UPDATE sync_state SET last_lamport = MAX(last_lamport, ?) WHERE group_id = ?',
+      [lamport, groupId]);
 
   /// Refused for now (a parent not yet on the server): stays pending, remembers why.
   Future<void> markRetry(PreparedDelta d, String reason) => _db.customStatement(
@@ -376,7 +530,7 @@ class SyncStore {
   Future<void> _ensureLinks(String groupId) async {
     final players = await _db.customSelect(
       'SELECT DISTINCT p.uuid, p.name FROM game_players gp JOIN players p ON p.id = gp.player_id '
-      'WHERE gp.group_id = ? AND p.uuid NOT IN '
+      'WHERE gp.group_id = ? AND p.deleted_at IS NULL AND p.uuid NOT IN '
       "(SELECT local_uuid FROM group_links WHERE group_id = ? AND entity_type = 'player')",
       variables: [Variable(groupId), Variable(groupId)],
     ).get();
@@ -403,26 +557,79 @@ class SyncStore {
 
   Future<void> _link(String groupId, String type, String localUuid, String name,
       {String? builtinKey}) async {
-    final remote = type == 'game_type'
+    var remote = type == 'game_type'
         ? linkedGameTypeRemoteUuid(groupId, builtinKey, name)
         : linkedRemoteUuid(groupId, type, name);
-    // Another local row may already hold that remote identity — two local
-    // "Alice (2)"-style duplicates that normalise alike. Keep the first link.
-    final taken = await _db.customSelect(
-      'SELECT 1 FROM group_links WHERE group_id = ? AND entity_type = ? AND remote_uuid = ?',
-      variables: [Variable(groupId), Variable(type), Variable(remote)],
-    ).getSingleOrNull();
-    if (taken != null) return;
+    // Another local row may already hold that remote identity.
+    final holder = await _localOf(groupId, type, remote);
+    if (holder != null) {
+      // A game type keeps the first link: see the 2026-09-20 wip entry on
+      // re-created types, whose delete the server makes win.
+      if (type != 'player') return;
+      // A player keeps the link of the name it was shared under, through any
+      // rename since (the rename travels on that identity). So a name can be
+      // linked to a row that now goes by another one: "Thibaut" shared, renamed
+      // "Thibaut D", and a new "Thibaut" created. Giving up here left the
+      // newcomer unlinked, and its place in every shared game and its scores
+      // were then dropped from the outbox, unseen by the rest of the group.
+      //
+      // The newcomer takes an identity of its own, whatever became of the
+      // holder. Taking the holder's over is wrong even once the holder is
+      // deleted: a player's delete never reaches the group, so the server row
+      // is still the old person, and the takeover would rename them on every
+      // other device; and the holder's pending membership deletes would lose
+      // the link they are built from.
+      remote = uuid5(groupId, 'player:${normalizeName(name)}#$localUuid');
+      // The newcomer's name is free on the server only once the holder's
+      // rename got there, which an older build could drop: send it again.
+      await _db.customStatement(
+        'INSERT INTO outbox (entity_type, entity_uuid, op, payload, client_lamport, created_at, group_id) '
+        "VALUES ('player', ?, 'upsert', '', 0, ?, ?)",
+        [holder, _nowMs(), groupId],
+      );
+    }
     await _db.customStatement(
       'INSERT INTO group_links (group_id, entity_type, local_uuid, remote_uuid) VALUES (?, ?, ?, ?)',
       [groupId, type, localUuid, remote],
     );
+    final now = _nowMs();
     await _db.customStatement(
-      'INSERT INTO outbox (entity_type, entity_uuid, op, payload, client_lamport, created_at) '
-      "VALUES (?, ?, 'upsert', '', 0, ?)",
-      [type, localUuid, _nowMs()],
+      'INSERT INTO outbox (entity_type, entity_uuid, op, payload, client_lamport, created_at, group_id) '
+      "VALUES (?, ?, 'upsert', '', 0, ?, ?)",
+      [type, localUuid, now, groupId],
+    );
+    if (type != 'player') return;
+    // Memberships and scores captured before the link may have been dropped
+    // unsent (an older build discarded them while the player had no link), so
+    // linking sends them again. A copy still pending is coalesced by
+    // `preparePush`; one already sent comes back as a harmless re-upsert.
+    await _db.customStatement(
+      'INSERT INTO outbox (entity_type, entity_uuid, op, payload, client_lamport, created_at, group_id) '
+      "SELECT 'game_player', gp.uuid, 'upsert', '', 0, ?, gp.group_id FROM game_players gp "
+      'JOIN players p ON p.id = gp.player_id '
+      'WHERE p.uuid = ? AND gp.group_id = ? AND gp.deleted_at IS NULL',
+      [now, localUuid, groupId],
+    );
+    await _db.customStatement(
+      'INSERT INTO outbox (entity_type, entity_uuid, op, payload, client_lamport, created_at, group_id) '
+      "SELECT 'score', s.uuid, 'upsert', '', 0, ?, s.group_id FROM scores s "
+      'JOIN game_players gp ON gp.id = s.playerId JOIN players p ON p.id = gp.player_id '
+      'WHERE p.uuid = ? AND s.group_id = ? AND s.deleted_at IS NULL',
+      [now, localUuid, groupId],
     );
   }
+
+  /// `_build`'s answer for a live membership or score whose player has no group
+  /// link yet: neither sent nor dropped, it stays in the outbox for a later pass.
+  static const _playerUnlinked = 'player_unlinked';
+
+  ({String op, String remoteUuid, Map<String, dynamic> payload, String? error})
+      _awaitingPlayer(String uuid) => (
+            op: 'upsert',
+            remoteUuid: uuid,
+            payload: const <String, dynamic>{},
+            error: _playerUnlinked,
+          );
 
   Future<String?> _remoteOf(String groupId, String type, String localUuid) async {
     final row = await _db.customSelect(
@@ -455,16 +662,21 @@ class SyncStore {
     switch (type) {
       case 'player':
         // Deleting a player from this device's catalogue is not a group event;
-        // its shared memberships are tombstoned and sync on their own.
-        if (deleted) return null;
+        // its shared memberships are tombstoned and sync on their own. Its
+        // name still is one: a rename made just before the delete must reach
+        // the group, or the server keeps the old name taken, and a new player
+        // under that name is refused `name_taken`. So a deleted player is sent
+        // as an upsert of its last name, never as a delete.
         final remote = await _remoteOf(groupId, type, uuid);
         if (remote == null) return null;
         final name = (r['name'] as String).trim();
         if (!isSyncablePlayerName(name)) {
-          return (op: op, remoteUuid: remote, payload: const <String, dynamic>{}, error: 'invalid_player_name');
+          // A deleted player has nothing to tell the group if its name cannot go.
+          if (deleted) return null;
+          return (op: 'upsert', remoteUuid: remote, payload: const <String, dynamic>{}, error: 'invalid_player_name');
         }
         return (
-          op: op,
+          op: 'upsert',
           remoteUuid: remote,
           payload: {
             'name': name,
@@ -521,6 +733,11 @@ class SyncStore {
             // version) is omitted, so the server does not reject the whole row
             // over it and keeps what it has.
             ..._keypadShortcutPayload(r['keypad_shortcut']),
+            // The round limit (schema v22). Null travels as null — the user
+            // empties the field on purpose — as the keypad shortcut does, and
+            // a value out of 1..999 is omitted, so the server does not reject
+            // the whole row over it and keeps what it has.
+            ..._maxRoundsPayload(r['max_rounds']),
           },
           error: null,
         );
@@ -559,7 +776,8 @@ class SyncStore {
         ).getSingleOrNull();
         if (refs == null) return null;
         final player = await _remoteOf(groupId, 'player', refs.data['player'] as String);
-        if (player == null) return null;
+        // A live membership waits for its player's link rather than being dropped.
+        if (player == null) return deleted ? null : _awaitingPlayer(uuid);
         final keys = {'game_id': refs.data['game'], 'player_id': player};
         if (deleted) return (op: op, remoteUuid: uuid, payload: keys, error: null);
         return (
@@ -598,7 +816,7 @@ class SyncStore {
         ).getSingleOrNull();
         if (refs == null) return null;
         final player = await _remoteOf(groupId, 'player', refs.data['player'] as String);
-        if (player == null) return null;
+        if (player == null) return _awaitingPlayer(uuid);
         return (
           op: op,
           remoteUuid: uuid,
@@ -651,8 +869,9 @@ class SyncStore {
         } else if (outcome != _skip) {
           quarantined++;
           await _db.customStatement(
-            'INSERT INTO sync_inbox (server_seq, delta, reason, created_at) VALUES (?, ?, ?, ?)',
-            [d.serverSeq, jsonEncode(_deltaJson(d)), outcome, _nowMs()],
+            'INSERT INTO sync_inbox (server_seq, delta, reason, created_at, group_id) '
+            'VALUES (?, ?, ?, ?, ?)',
+            [d.serverSeq, jsonEncode(_deltaJson(d)), outcome, _nowMs(), m.groupId],
           );
         }
       }
@@ -669,12 +888,17 @@ class SyncStore {
 
   static const _skip = '';
 
-  /// Retries quarantined deltas in server order until a pass makes no progress.
+  /// Retries [m]'s quarantined deltas in server order until a pass makes no
+  /// progress. Another group's quarantine waits for that group's pull: its
+  /// deltas name that group's links.
   Future<int> _replayInbox(SyncMembership m) async {
     var total = 0;
     while (true) {
       final rows = await _db
-          .customSelect('SELECT id, delta FROM sync_inbox ORDER BY server_seq, id')
+          .customSelect(
+            'SELECT id, delta FROM sync_inbox WHERE group_id = ? ORDER BY server_seq, id',
+            variables: [Variable(m.groupId)],
+          )
           .get();
       var progress = 0;
       for (final row in rows) {
@@ -693,14 +917,16 @@ class SyncStore {
   /// Null when applied, [_skip] when there is nothing to do, otherwise the reason
   /// the delta has to wait.
   Future<String?> _applyOne(SyncMembership m, PulledDelta d) async {
-    if (d.originDeviceId == m.deviceId) {
-      await _recordVersion(d.entityType, d.entityUuid, d.clientLamport, d.originDeviceId);
-      return _skip;
-    }
     final version = await _db.customSelect(
       'SELECT lamport, origin_device_id FROM entity_versions WHERE entity_type = ? AND entity_uuid = ?',
       variables: [Variable(d.entityType), Variable(d.entityUuid)],
     ).getSingleOrNull();
+    if (d.originDeviceId == m.deviceId && await _holdsOwn(m, d, version)) {
+      await _recordVersion(m.groupId, d.entityType, d.entityUuid, d.clientLamport, d.originDeviceId);
+      return _skip;
+    }
+    // Another device's delta — or one of this device's that this database never
+    // stamped (a restored backup, an import): applied by the same rules.
     if (d.op == 'upsert' && version != null) {
       final lamport = version.data['lamport'] as int;
       final origin = version.data['origin_device_id'] as String;
@@ -715,22 +941,72 @@ class SyncStore {
       'player' => await _applyPlayer(m.groupId, d),
       'game_type' => await _applyGameType(m.groupId, d),
       'game' => await _applyGame(m.groupId, d),
-      'game_player' => await _applyGamePlayer(m.groupId, d),
+      'game_player' => await _applyGamePlayer(m.groupId, d, seen: version != null),
       'round' => await _applyRound(m.groupId, d),
       'score' => await _applyScore(m.groupId, d),
       'game_analysis' => await _applyAnalysis(m.groupId, d),
       _ => _skip,
     };
     if (waiting != null) return waiting;
-    await _recordVersion(d.entityType, d.entityUuid, d.clientLamport, d.originDeviceId);
+    await _recordVersion(m.groupId, d.entityType, d.entityUuid, d.clientLamport, d.originDeviceId);
     if (d.op == 'delete') {
-      // A delete wins: whatever this device still meant to send about it is moot.
+      // A delete wins: whatever this device still meant to send about it is moot
+      // — to this group. Another group's queue is that group's business.
       await _db.customStatement(
-        'DELETE FROM outbox WHERE sent_at IS NULL AND entity_type = ? AND entity_uuid = ?',
-        [d.entityType, d.entityUuid],
+        'DELETE FROM outbox WHERE sent_at IS NULL AND group_id = ? AND entity_type = ? '
+        'AND entity_uuid = ?',
+        [m.groupId, d.entityType, d.entityUuid],
       );
     }
     return null;
+  }
+
+  /// Whether this database already holds [d], a delta this device logged in
+  /// [m]'s group — the usual case, skipped: the row has it, or something newer.
+  ///
+  /// It does when it recorded the delta's version, or a later one of its own
+  /// ([markSent], [markMerged]); or when this group's outbox holds the delta
+  /// prepared and unsent — same lamport, type and server uuid, not rejected:
+  /// the answer was lost, and a newer local edit may be queued behind it.
+  /// Lamports are per group, so another group's outbox says nothing. Every
+  /// delta the server logs is answered `applied`, `duplicate` or `merged_lww`,
+  /// and each of those records its version, so only the unsent rows are read,
+  /// through the `(group_id, sent_at)` index.
+  ///
+  /// A database that does neither went back in time — a restored backup or an
+  /// import, its cursor and clock with it — and the edits this device made
+  /// since are in the log alone: they are applied like any other device's, or
+  /// its next local edit of the row would push the old values back over the
+  /// group's.
+  ///
+  /// The version test is the cheap one (a primary-key read), and spares a
+  /// delete this device sent a second run through its `_apply…` branch; an
+  /// upsert it sent would lose on the usual comparison below anyway.
+  ///
+  /// A version recorded from another device, even a higher one, does not
+  /// count: an upsert then loses on the usual comparison anyway, and a delete
+  /// wins regardless — this device may have deleted the row offline, after
+  /// the other's write, and the restored database still holds it live.
+  Future<bool> _holdsOwn(SyncMembership m, PulledDelta d, QueryRow? version) async {
+    if (version != null &&
+        version.data['origin_device_id'] == m.deviceId &&
+        (version.data['lamport'] as int) >= d.clientLamport) {
+      return true;
+    }
+    final stamped = await _db.customSelect(
+      'SELECT payload FROM outbox WHERE group_id = ? AND sent_at IS NULL '
+      'AND rejected_at IS NULL AND client_lamport = ? AND entity_type = ?',
+      variables: [Variable(m.groupId), Variable(d.clientLamport), Variable(d.entityType)],
+    ).get();
+    // The same delta, not merely the same lamport: a database imported from
+    // another device of the group stamps from that device's clock, and its
+    // lamports overlap that device's own later ones. The uuid is the one the
+    // server knows, kept in the prepared payload (`preparePush`).
+    for (final row in stamped) {
+      final stored = jsonDecode(row.data['payload'] as String) as Map<String, dynamic>;
+      if (stored['uuid'] == d.entityUuid) return true;
+    }
+    return false;
   }
 
   Future<String?> _applyPlayer(String groupId, PulledDelta d) async {
@@ -832,6 +1108,13 @@ class SyncStore {
           (p['keypad_shortcut'] == null ||
               _pulledKeypadShortcut(p['keypad_shortcut']) != null))
         'keypad_shortcut': _pulledKeypadShortcut(p['keypad_shortcut']),
+      // The round limit (schema v22), the same way: a null clears, a value
+      // out of bounds leaves the local one alone, and **an absent key** — a
+      // device that predates v22 pushing an edit of this type — changes
+      // nothing, so an older member never clears a limit it cannot see.
+      if (p.containsKey('max_rounds') &&
+          (p['max_rounds'] == null || _pulledMaxRounds(p['max_rounds']) != null))
+        'max_rounds': _pulledMaxRounds(p['max_rounds']),
     };
     final linked = await _localOf(groupId, 'game_type', d.entityUuid);
     if (linked != null) {
@@ -899,6 +1182,7 @@ class SyncStore {
         // a healthy one has pushed the slug back.
         'rules_slug': p['rules_slug'] ?? defaultRulesSlugs[builtinKey],
         'keypad_shortcut': _insertedKeypadShortcut(p, builtinKey),
+        'max_rounds': _insertedMaxRounds(p, builtinKey),
         'uuid': localUuid,
         'created_at': now,
         'updated_at': now,
@@ -940,6 +1224,14 @@ class SyncStore {
     };
     if (existing != null) {
       await _update('games', existing, values);
+      // The group's game, held here as a local one: a database restored from
+      // before this device shared it (or a group left, then joined again). It
+      // joins the group with its live rows, as `shareGame` would, or its older
+      // rounds and scores would stay local beside the newer ones pulled into
+      // the group. Capture is suppressed: a restored database's rows are the
+      // group's already (a row made while the game was local reaches the group
+      // with its next edit).
+      await _moveGameInto(existing, groupId);
       return null;
     }
     final started = p['started_at'] as String?;
@@ -960,7 +1252,27 @@ class SyncStore {
     return null;
   }
 
-  Future<String?> _applyGamePlayer(String groupId, PulledDelta d) async {
+  /// A membership: one player in one game. The delta's uuid is one membership
+  /// — a player removed from a game and added back is a new membership under a
+  /// new uuid (schema v24, `applyV24`) — while the server keys it by
+  /// `(game, player)`, and two devices that added the same player each minted
+  /// their own uuid: the second to arrive is **merged** into the row already
+  /// here, and `game_player_aliases` remembers which.
+  ///
+  /// The delta's row is the one with its uuid, or the one it was merged into.
+  /// A delete tombstones that row; an upsert of it updates it, unless it is a
+  /// tombstone: a delete wins, whatever the upsert's lamport, as on the
+  /// server. Either leaves alone a membership added back since.
+  ///
+  /// A uuid with no row here is matched to the pair's live row — merged, and
+  /// remembered — when this device has never seen it ([seen]: no version
+  /// recorded). An upsert with no live row to merge into is a new membership.
+  /// A uuid seen before with no row nor alias was merged before v24 kept
+  /// aliases: it still reaches the live row while the pair holds no tombstone
+  /// — no player was removed and added back since —, and nothing otherwise.
+  /// So does the delete of a uuid never seen (added and removed on another
+  /// device before it synced): a membership added back here outlives it.
+  Future<String?> _applyGamePlayer(String groupId, PulledDelta d, {required bool seen}) async {
     final gameUuid = d.payload['game_id'] as String?;
     final playerRemote = d.payload['player_id'] as String?;
     if (gameUuid == null || playerRemote == null) return _skip;
@@ -968,50 +1280,76 @@ class SyncStore {
     final playerLocal = await _localOf(groupId, 'player', playerRemote);
     final playerId = playerLocal == null ? null : await _idOf('players', playerLocal);
     final now = _nowMs();
-    if (d.op == 'delete') {
+    final row = await _db.customSelect(
+      'SELECT id, deleted_at FROM game_players WHERE uuid = ? OR uuid = '
+      '(SELECT game_player_uuid FROM game_player_aliases WHERE alias_uuid = ?) '
+      'ORDER BY uuid = ? DESC LIMIT 1',
+      variables: [Variable(d.entityUuid), Variable(d.entityUuid), Variable(d.entityUuid)],
+    ).getSingleOrNull();
+
+    /// The pair's live row when the delta may be merged into it, remembered.
+    Future<int?> merged() async {
       if (gameId == null || playerId == null) return null;
-      final gp = await _db.customSelect(
-        'SELECT id FROM game_players WHERE gameId = ? AND player_id = ? AND deleted_at IS NULL',
+      if (seen || d.op == 'delete') {
+        final removed = await _db.customSelect(
+          'SELECT 1 FROM game_players WHERE gameId = ? AND player_id = ? '
+          'AND deleted_at IS NOT NULL LIMIT 1',
+          variables: [Variable(gameId), Variable(playerId)],
+        ).getSingleOrNull();
+        if (removed != null) return null;
+      }
+      final live = await _db.customSelect(
+        'SELECT id, uuid FROM game_players WHERE gameId = ? AND player_id = ? '
+        'AND deleted_at IS NULL',
         variables: [Variable(gameId), Variable(playerId)],
       ).getSingleOrNull();
-      if (gp != null) {
-        final id = gp.data['id'] as int;
+      if (live == null) return null;
+      await _db.customStatement(
+        'INSERT OR REPLACE INTO game_player_aliases (alias_uuid, game_player_uuid, group_id) '
+        'VALUES (?, ?, ?)',
+        [d.entityUuid, live.data['uuid'], groupId],
+      );
+      return live.data['id'] as int;
+    }
+
+    final rowId = row?.data['id'] as int?;
+    final rowLive = row != null && row.data['deleted_at'] == null;
+    if (d.op == 'delete') {
+      final id = row != null ? (rowLive ? rowId : null) : await merged();
+      if (id != null) {
         await _tombstoneWhere('scores', 'playerId = ?', [id], now);
         await _tombstoneWhere('game_players', 'id = ?', [id], now);
       }
       return null;
     }
+    if (row != null && !rowLive) return null;
     if (gameId == null) return 'game';
     if (playerId == null) return 'player';
     if (await _isTombstoned('games', gameId)) return null;
 
     final player = await _db.customSelect('SELECT name, colorValue FROM players WHERE id = ?',
         variables: [Variable(playerId)]).getSingle();
-    final gp = await _db.customSelect(
-      'SELECT id FROM game_players WHERE gameId = ? AND player_id = ?',
-      variables: [Variable(gameId), Variable(playerId)],
-    ).getSingleOrNull();
     final order = d.payload['order_index'] as int? ?? 0;
     final color = d.payload.containsKey('color_value')
         ? d.payload['color_value']
         : player.data['colorValue'];
-    if (gp != null) {
-      await _update('game_players', gp.data['id'] as int, {
+    final target = rowLive ? rowId : await merged();
+    if (target != null) {
+      await _update('game_players', target, {
         'orderIndex': order,
         'colorValue': color,
-        'deleted_at': null,
         'updated_at': now,
       });
       return null;
     }
-    final uuidFree = await _idOf('game_players', d.entityUuid) == null;
+    if (seen) return null;
     await _insert('game_players', {
       'gameId': gameId,
       'player_id': playerId,
       'name': player.data['name'],
       'orderIndex': order,
       'colorValue': color,
-      'uuid': uuidFree ? d.entityUuid : newUuid(),
+      'uuid': d.entityUuid,
       'created_at': now,
       'updated_at': now,
       'group_id': groupId,
@@ -1082,7 +1420,17 @@ class SyncStore {
       'WHERE gp.gameId = ? AND p.uuid = ? AND gp.deleted_at IS NULL',
       variables: [Variable(round.data['gameId'] as int), Variable(playerLocal)],
     ).getSingleOrNull();
-    if (gp == null) return 'game_player';
+    if (gp == null) {
+      // The player's membership was removed: the score was hers, and goes
+      // with it. Waiting would attach it to a membership added back later —
+      // which pushes its own scores after itself, so never waits on this.
+      final removed = await _db.customSelect(
+        'SELECT 1 FROM game_players gp JOIN players p ON p.id = gp.player_id '
+        'WHERE gp.gameId = ? AND p.uuid = ? AND gp.deleted_at IS NOT NULL LIMIT 1',
+        variables: [Variable(round.data['gameId'] as int), Variable(playerLocal)],
+      ).getSingleOrNull();
+      return removed != null ? _skip : 'game_player';
+    }
     final roundId = round.data['id'] as int;
     final gpId = gp.data['id'] as int;
 
@@ -1164,14 +1512,16 @@ class SyncStore {
   Future<void> _setSuppress(bool on) => _db.customStatement(
       'INSERT OR REPLACE INTO sync_flags (id, suppress) VALUES (1, ?)', [on ? 1 : 0]);
 
-  Future<void> _recordVersion(String type, String uuid, int lamport, String origin) =>
+  Future<void> _recordVersion(
+          String groupId, String type, String uuid, int lamport, String origin) =>
       _db.customStatement(
-        'INSERT INTO entity_versions (entity_type, entity_uuid, lamport, origin_device_id) '
-        'VALUES (?, ?, ?, ?) ON CONFLICT (entity_type, entity_uuid) DO UPDATE SET '
-        'lamport = excluded.lamport, origin_device_id = excluded.origin_device_id '
+        'INSERT INTO entity_versions (entity_type, entity_uuid, lamport, origin_device_id, group_id) '
+        'VALUES (?, ?, ?, ?, ?) ON CONFLICT (entity_type, entity_uuid) DO UPDATE SET '
+        'lamport = excluded.lamport, origin_device_id = excluded.origin_device_id, '
+        'group_id = excluded.group_id '
         'WHERE excluded.lamport > entity_versions.lamport OR (excluded.lamport = '
         'entity_versions.lamport AND excluded.origin_device_id > entity_versions.origin_device_id)',
-        [type, uuid, lamport, origin],
+        [type, uuid, lamport, origin, groupId],
       );
 
   Future<int?> _idOf(String table, String uuid) async {

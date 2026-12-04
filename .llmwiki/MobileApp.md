@@ -2,7 +2,7 @@
 
 > Scope: the Flutter app's own structure — entry point, state, screens, models.
 > Related: [[DataLayer]] · [[Schema]] · [[I18n]] · [[Web]] · [[Testing]]
-> Updated: 2026-09-26
+> Updated: 2026-11-25
 
 ## Facts
 
@@ -39,10 +39,10 @@ whether the connected features exist; the third starts the review prompt's clock
 | Provider | Responsibility |
 |---|---|
 | `game_provider.dart` | The substantial one. Repositories are constructor-injectable, defaulting to the six Drift implementations over `AppDatabase.instance`. Owns `_games`, `_currentGame`, `_currentPlayers`, `_currentRounds`, `_scores` (keyed `"playerId_roundId"`) and `_roundCounts` (game id → rounds played, one grouped query in `loadGames`, kept in step by `addRound`/`deleteRound`). Game/round/score CRUD plus stats. |
-| `game_type_provider.dart` | Game-type list CRUD, `getGameTypeById`. The 22 built-in types are rows like any other; their *displayed* name comes from `lib/utils/game_type_name.dart`, not from the row. |
+| `game_type_provider.dart` | Game-type list CRUD, `getGameTypeById`. The 23 built-in types are rows like any other; their *displayed* name comes from `lib/utils/game_type_name.dart`, not from the row. |
 | `settings_provider.dart` | Wakelock toggle, *Game sounds* (key `gameSounds`, off by default, the one `GameSounds` reads) and the board's layout, `BoardView` (`lanes` or `rows`, key `boardView`, app-wide) — all SharedPreferences-backed, read by `ready` — and DB export/import. The **only** caller of `DatabaseService` for I/O. Exposes `supportsDbExportImport => !kIsWeb`. |
 | `theme_provider.dart` | `ThemeMode` only, persisted to SharedPreferences under `themeMode` as `ThemeMode.name`. `load()` is called from `main()` before `runApp`. |
-| `group_provider.dart` | Group membership and the sync loop — create/join/leave/rotate, the device list and `revokeDevice`, `shareGame`, `syncNow`, `SyncStatus`, and a `SyncEvent` stream shown as snackbars by `_SyncEventListener` in `main.dart`. A `ChangeNotifierProxyProvider` over `BackendProvider`: runs only with a URL **and** a device token. Its stored membership is read by the first `updateBackend`, which the proxy makes on creation; `loaded` completes then, and until it does `isJoined` reads false. Calls `GameProvider.refreshFromSync` after remote changes. See [[Sync]]. |
+| `group_provider.dart` | The groups this device is in, one `GroupSession` each (`group_session.dart`, a `part` of it: token, WebSocket, poll and debounce timers, status, counts, owner flag, generation), and what they share: the server, the nickname, the local-write trigger, the lifecycle, a `SyncEvent` stream shown as snackbars by `_SyncEventListener` in `main.dart`. `memberships` and `session(groupId)` are the API every screen reads — a game's analysis, its share and its rematch go to its own group, and each group's card in Settings → Groups to its session; `status` (the worst), `pendingChanges` (the sum) and `isJoined` sum every group up. At most `maxGroups` (5), `canJoinMore` below it. A `ChangeNotifierProxyProvider` over `BackendProvider`: runs only with a URL **and** a device token. Its stored memberships are read by the first `updateBackend`, which the proxy makes on creation; `loaded` completes then, and until it does `isJoined` reads false. Calls `GameProvider.refreshFromSync` after remote changes. See [[Sync]]. |
 | `backend_provider.dart` | The self-hosted backend base URL, SharedPreferences key `backendUrl`, **no default**. `check()` validates and canonicalises what the user typed; `isConfigured` gates every connected feature. `load()` is called from `main()` before `runApp`. |
 
 ### Screens — `lib/screens/`
@@ -84,6 +84,17 @@ ICU plural rather than the repository's English exception. After a save that cha
 condition on a type that has rules, the screen *offers* the rules editor — nothing is
 rewritten.
 
+Under the game-over condition, whatever it is, sits **Maximum rounds**
+(`Key('game_type_max_rounds')`, `_ThresholdField` with a helper "Leave empty for no
+limit" and three digits): empty saves `clearMaxRounds`, a number from 1 to 999
+(`GameType.maxRoundsMin` / `maxRoundsMax`) saves `GameType.maxRounds`, anything else is
+refused under the field (`gameTypeMaxRoundsRange`). Changing it counts as a changed
+condition, so it offers the rules editor too. The rules screen's *In CountScore* summary and
+the create-game rule line read the end rule through one function, `gameOverRuleLine`
+(`lib/utils/game_over_rule.dart`): the total condition alone, "The game ends after 4
+rounds" alone (`gameRulesEndMaxRounds`, ICU plural), or both joined
+(`gameRulesEndOrMaxRounds`).
+
 The form's last section is the **keypad shortcut** (`Key('game_type_shortcut_kind')`): *None*,
 a value, a multiplication (positive scores only, which the item says), or an addition; then
 the number (a leading minus allowed) and an optional label of up to 12 **code points** — a
@@ -121,22 +132,27 @@ game's scores in round order — so a finished ZapZap game gives the player card
 count, the average place and the rank chart the places its standings screen shows
 (`wip/done/2026-09-20-statistics-rank-by-score-while-the-standings-rank-by-elimination.md`).
 A game of any other type never leaves `RankingRule.score`.
+In the compact landscape layout the leaderboard scrolls on its own (`stats_leaderboard`)
+beside a column (`stats_side`) of the filter chips, the hero and the footer, its rows
+`dense` (32 dp avatar, 8 dp padding, a 6 dp bar); the player card splits into the strip and
+summary card (`card_landscape_summary`) beside the totals card (`card_landscape_details`).
 Colours come from `playerColorsByUuid` — `assignPlayerColors` over the players in the order
 they first appear walking back from the latest game — so the latest game shows exactly its
 board's colours and the filter never recolours anyone. Tests:
 `test/models/player_stats_test.dart`, `test/screens/player_stats_screen_test.dart`.
 
-`group_settings_screen` is Settings → Group → *Comments and usage*, reached only from the
-Group section once the device is in a group: the group's comment style (three chips,
+`group_settings_screen` is Settings → Groups → a group → *Comments and usage*
+(`GroupSettingsScreen(groupId)`), reached from that group's card: the group's comment style (three chips,
 `narrative` · `humorous` · `analytical`) and language (the app's ten, by endonym), read from
 `GET /groups/me` and written back at once with `PATCH /groups/me/settings`, and the month's
 LLM spending from `GET /groups/me/usage`, in US dollars against the budget. Nothing is kept
 on the device: each visit reads the server again. It calls nothing without a server URL and
-a device token (`GroupProvider.canReachGroup`). The budget is shown, never edited — see
+that group's device token (`GroupSession.canReach`). The budget is shown, never edited — see
 [[Sync]].
 
-`game_analysis_screen` sends a game shared with the device's group through
-`GroupProvider.gameAnalysis` (`POST /groups/me/games/{uuid}/comments`, device token) and any
+`game_analysis_screen` sends a game shared with a group this device is in through
+`GroupProvider.gameAnalysis` with the game's `groupId` (`POST /groups/me/games/{uuid}/comments`,
+that group's device token) and any
 other game to `BackendClient.gameAnalysis` (the stateless endpoint): same payload, but the
 group's budget, language and — when no voice was ever picked, which the screen shows as no
 chip selected and the `analysisStyleGroupDefault` hint — the group's style apply. A 409 is
@@ -167,6 +183,11 @@ is as tall as its content. A grid card narrower than 360 dp (two columns, 600–
 `compact`: its status pill moves beside the players, under the name. The Resume card keeps
 the full width, and below 600 dp the list is one column as before.
 
+In the compact landscape layout (*The board*, below) home keeps that grid but shows the
+Resume card as one strip (`_buildResumeStrip`, same `resumeHero` key: icon, name over type
+and round, avatars, leader, *Resume*, menu, ~64 dp high) and tighter cards (`dense`: 10 dp
+padding, a 44 dp tile).
+
 `game_rules_screen` takes its `GameType` as a constructor argument rather than reading a
 provider: both callers — the board's overflow menu and the game-type list — already hold
 it, and the list has no "current game". It shows, in order, the type's own scoring summary
@@ -187,8 +208,10 @@ choice of win rule; the players in **seat order** (`seat_order_list.dart`), colo
 player shows one colour here and on the board — with *Add a player* opening the "who's
 playing" sheet (`player_picker_sheet.dart`); and a full-width *Start · N players* in the
 `bottomNavigationBar`, enabled from two players. The seat order written is the list's order
-(`orderIndex`). `boardBuilder` replaces the board in tests. The *Share with the group*
-switch stays, under the players, while the device is in a group. Both sheets (players, *All
+(`orderIndex`). `boardBuilder` replaces the board in tests. Under the players, where the
+game goes: nothing in no group, the *Share with the group* switch in one, and in several a
+chip per group beside *This device only*, starting on the last group used ([[MultiGroup]],
+*Where a game goes*). Both sheets (players, *All
 games*) drop the focus before they open: a modal route gives focus back on close, and the
 name field's keyboard would come back up over the players just picked.
 
@@ -280,15 +303,19 @@ Seventeen components shared out of the screens:
   side by side under it (not `AlertDialog` actions, which stack once a label no longer
   fits); labels scale down rather than wrap, so nothing moves between two taps
   (`wip/done/2026-09-25-the-turn-timer-dialog-changes-shape-while-it-runs.md`).
-- `group_settings_section.dart` — Settings → Group: create or join a group, show its invite
-  code, leave it, and show where sync stands; usable only once a server URL is set. *New
-  code* is shown to the group's owner only; *Comments and usage* opens
-  `group_settings_screen`.
-- `config_share_sheet.dart` — Settings → Server (and Group) → *Share by QR code*: the QR of
+- `group_settings_section.dart` — Settings → Groups: the one nickname, a card per group (its
+  status, invite code, devices, comments and usage, *New code* for its owner, its own
+  *Leave*), and *Create* and *Join* below five groups; usable only once a server URL is set
+  ([[MultiGroup]]).
+- `group_badge.dart` — `GroupBadge`, a shared game's group as a small label with its name, on
+  the game cards, the Resume card and the board's title; `share_group_dialog.dart` —
+  `showShareGroupDialog`, which group the board shares a local game with.
+- `config_share_sheet.dart` — Settings → Server (and a group's card) → *Share by QR code*: the QR of
   the configuration link, drawn locally with the `qr` package, and the web app address it
   needs; `replace_config_dialog.dart` — `showReplaceConfigDialog`, the shared "replace the
   configuration?" question a scanned link opens. Both in [[ConfigShare]].
-- `group_devices_sheet.dart` — Settings → Group → Devices: the group's devices, this one and
+- `group_devices_sheet.dart` — Settings → Groups → a group → Devices
+  (`GroupDevicesSheet(groupId)`): that group's devices, this one and
   the owner marked; the owner alone gets revoke and *Make owner* on the others ([[Sync]]).
 - `pwa_update_listener.dart` — `PwaUpdateListener`, wrapped around every screen by
   `MaterialApp.builder` in `main.dart`: on the web, once the service worker has a deploy's
@@ -362,6 +389,10 @@ their tinted cards, checked in `test/utils/game_type_appearance_test.dart`); the
 `cardColorValue`s are deliberately left outside it, and a type already coloured otherwise
 keeps its colour as an extra swatch —
 `config_link.dart` — the configuration link's encoder and parser ([[ConfigShare]]) —
+`compact_landscape.dart` — `isCompactLandscape(size)`: wider than tall and under
+`kCompactLandscapeMaxHeight` (500 dp), the one test behind every landscape layout below
+(*The compact landscape layout*), and `compactToolbarHeightOf`: `kCompactLandscapeToolbarHeight`
+(48 dp) there, null — the default — everywhere else —
 `game_result_share.dart`, `widget_image.dart` and `undo_snack_bar.dart` — `undoSnackBar`, the one snackbar that
 offers an action back: `persist: false` and `kUndoSnackBarDuration` (6 s), so the Undo
 goes away on its own instead of staying up until dismissed, Flutter's default for a
@@ -453,8 +484,8 @@ screen listing game types calls it, since the repository returns them unordered 
 (the standings' button, and a finished game's menu entry on the home screen, where an
 unfinished game shows the same action as "New with same players"). It calls
 `GameProvider.playAgain` — `createGame` with the source's type, win rule and players in
-`orderIndex` order, nothing else read or written on the source — shares the new game if the
-source was shared, and opens its board with `pushAndRemoveUntil(isFirst)`, so back returns
+`orderIndex` order, nothing else read or written on the source — shares the new game with the
+source's group if this device is still in it, and opens its board with `pushAndRemoveUntil(isFirst)`, so back returns
 to the game list. The new game is named by `nextGameName`: `Skyjo 3` → `Skyjo 4`.
 `StandingsScreen` and `HomeScreen` take an optional `boardBuilder`, for tests only, as the
 board's `analysisRepo` is.
@@ -495,7 +526,9 @@ edits stay open, to correct a mistake.
 
 `_GameBoardScreenState._maybeShowGameOver` finishes the game and opens its standings after
 a score edit, after a round is added and after one is deleted — every mutation that can move
-a total onto or past the game type's threshold — whenever the provider brings the open game new
+a total onto or past the game type's threshold, or the round count onto its limit
+(`_checkGameOverCondition` passes `currentRounds.length` to `GameType.isGameOver`, and tests
+the round limit before it would return false for a type with no threshold) — whenever the provider brings the open game new
 totals or a new finished state (`_checkGameOverOnTotals`, a `GameProvider` listener: a group
 sync pull reloads the game through `refreshFromSync`, so a round typed on another device ends
 the game on this board too), and once on the board's first build. `_gameOverDismissed` keeps it to one crossing and re-arms as soon as
@@ -510,6 +543,13 @@ by hand — is recorded as answered, in `_gameOverDismissed` and in `GameOverDis
 "Continue playing" is: a reopen, typed here or pulled from a device that chose to keep
 playing, is never undone by this board re-ending the game on the next round. A crossing
 this board did not end is not its to re-end.
+
+For a type with `maxRounds`, the app bar shows where the game stands against it beside
+the game's name (`Key('board_round_progress')`, `boardRoundProgress`: "Round 3 of 4",
+"Tour 3/4"): the next round until the limit is reached, then the last one played — "4 of 4"
+on a finished game, "5 of 4" on one the table chose to continue. A type without a limit shows
+nothing. `_totalsKey` includes the round count, so a pulled round of zeros still checks the
+limit.
 
 While a score keypad sheet is open (`_keypadOpen`) the rule finishes the game without
 pushing the end screen over the sheet; it opens when the sheet closes
@@ -574,7 +614,7 @@ the home cards — reads it through `GameStanding.ranks` and `rankedPlayers`.
   **finished** game of a type that both puts a player out on a threshold
   (`playerDeadConditionType` + `playerDeadThreshold`) and ends on the last player standing
   (`gameOverConditionType` is `lastPlayerOver` **or** `lastPlayerUnder`, the two conditions
-  `GameType.isGameOver` already treats as one shape) follows it. Of the twenty-two seeded
+  `GameType.isGameOver` already treats as one shape) follows it. Of the twenty-three seeded
   types only `zapzap`, `rami` and `six_nimmt` do — all three `lastPlayerOver`; a
   `lastPlayerUnder` type can only come from the game-type editor.
   `GameStanding.ranksByEliminationOrder` is the one test.
@@ -628,6 +668,27 @@ scroll. The sideways scroll takes a finger, a stylus, a mouse drag and a trackpa
 an always-visible scrollbar under the lanes. No lane grows past `kBoardMaxLaneWidth` (180) — on a
 wide screen the lanes are centred. From 6 players (`kBoardCompactHeaderFrom`) the header is
 compact: avatar, vertical name, total.
+
+**The compact landscape layout.** A window wider than tall and under 500 dp high — a phone
+on its side, never a tablet — is `compactLandscapeOf(context)`
+(`lib/utils/compact_landscape.dart`), chosen on the height and not on a width: a landscape
+phone (~800 dp) already passes every width breakpoint, and what it lacks is height. There
+the board, home and the statistics take an additive branch; every other size runs the
+portrait code untouched. The board's app bar is 48 dp (`toolbarHeight`);
+`BoardLanes(dense: true)` draws a 64 dp header (`_DenseLaneHeader`: avatar and name on one
+line, then crown or skull, total and place; the name gives way to the avatar in a lane under
+64 dp) and 36 dp rows (score 17, 15 compact); the round button (`board_add_round`, same key)
+leaves the bottom bar for a 112 dp rail at the end side, at the bottom, beside the grid; the
+body sits in a `SafeArea` against a side cutout or navigation bar. At 800x360 that is 6
+rounds in view against 1 (4 players) or 0 (8) before, `test/screens/landscape_layout_test.dart`.
+`BoardRows` gains the rail's height, and two things of its own there: the seat / ranking
+switch (`BoardOrderSelector`, key `board_rows_order`) moves to the app bar, beside the game's
+name, the order held by the screen (`_rowsByRank`) and passed as `BoardRows.byRank`; and the
+round columns are packed at 56 dp (`kCompactRoundColumnWidth`) with a 150 dp name column, so
+as many rounds as fit show (7 at 800 dp) instead of 4. Portrait is unchanged. The keypad sheet (below) puts
+the chips, the number, caption and total on the start half and the pad — 48 dp keys, 8 dp
+gaps — on the end half: the portrait sheet is ~550 dp high and overflowed a 360 dp window by
+193 dp.
 
 The app-bar toggle (`board_view_toggle`) switches to **one row per player** (`BoardRows`):
 seat order, or rank order through a segmented button (not remembered); the last 4 rounds
@@ -712,6 +773,27 @@ the reason. That warning *is* the tree-shaking constraint showing up in the anal
 not "fix" it by hardcoding a codepoint.
 
 ## Decisions & History
+
+- **A compact landscape layout, chosen on the height (2026-11-17, `feat/landscape-layout`).**
+  A phone on its side got the portrait layout on a ~360 dp height: one round of the board in
+  view, and a keypad sheet that overflowed. The width breakpoints could not see it — a
+  landscape phone is already "wide" — so the switch is `width > height && height < 500`; 500
+  sits above a phone on its side (360–450 dp) and under any tablet's short side (600+). The
+  branch is additive, so portrait and the 800x600 test surface run the code they ran before
+  and no portrait expectation moved. The user scoped it to the board, home and the
+  statistics; the keypad came along because entering a round is the board's job and it
+  overflowed. The round button went to a side rail rather than the app bar: the rail is
+  where a thumb holding the phone sideways rests, and the app bar already holds three
+  actions and the round progress. Home keeps a single scrolling list with a one-line Resume
+  strip rather than a hero pane beside the list: the strip leaves the width to the 2-column
+  grid of cards, which shows more games. Screenshots: `wip/assets/2026-11-17-landscape-layout/`.
+
+- **A round limit beside the total condition, and its progress on the board (2026-11-17,
+  `feat/max-rounds-chouineurs`).** `GameType.isGameOver(totals, roundCount:)` returns true
+  once `roundCount >= maxRounds`, else applies the total condition: either alone ends the
+  game. The user decided the board shows the progress ("Round 3 of 4") for a type with a
+  limit, and nothing for one without — in the app bar beside the name, where the finished
+  chip already sits. Chouineurs (4 rounds, highest wins) is the first built-in that uses it.
 
 - **The keypad shortcut is per game type, a closed value, and a column (2026-09-24,
   `feat/keypad-game-shortcuts`).** The ZapZap key was a `builtinKey` test in the board; the

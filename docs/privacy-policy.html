@@ -88,16 +88,17 @@ th { background: var(--code-bg); }
 <main>
 <h1 id="privacy-policy-for-countscore">Privacy Policy for
 CountScore</h1>
-<p><strong>Last Updated</strong>: September 25, 2026 (v2.12)</p>
+<p><strong>Last Updated</strong>: November 25, 2026 (v2.15)</p>
 <p><strong>Effective Date</strong>: Applies to CountScore v1.1.0 and
 later</p>
-<p><strong>Previous versions</strong>: v2.11 (September 24, 2026), v2.10
-(September 19, 2026), v2.9 (September 19, 2026), v2.8 (September 18,
-2026), v2.7 and v2.6 (September 16, 2026), v2.5 (September 14, 2026),
-v2.4 (September 14, 2026), v2.3 (September 13, 2026), v2.2 (September
-11, 2026), v2.1 and v2.0 (September 9, 2026) and v1.0 (November 9,
-2025). v1.0 applies to CountScore 1.0.x — the versions currently on the
-Play Store. See <a href="#version-history">Version History</a>.</p>
+<p><strong>Previous versions</strong>: v2.14 (November 25, 2026), v2.12
+(September 25, 2026), v2.11 (September 24, 2026), v2.10 (September 19,
+2026), v2.9 (September 19, 2026), v2.8 (September 18, 2026), v2.7 and
+v2.6 (September 16, 2026), v2.5 (September 14, 2026), v2.4 (September
+14, 2026), v2.3 (September 13, 2026), v2.2 (September 11, 2026), v2.1
+and v2.0 (September 9, 2026) and v1.0 (November 9, 2025). v1.0 applies
+to CountScore 1.0.x — the versions currently on the Play Store. See <a
+href="#version-history">Version History</a>.</p>
 <p><strong>Published at</strong>: <a
 href="https://vemore.github.io/countscore/privacy-policy.html">https://vemore.github.io/countscore/privacy-policy.html</a></p>
 <h2 id="introduction">Introduction</h2>
@@ -115,7 +116,8 @@ address of a backend <strong>you</strong> run:</p>
 <li>the <strong>AI game analysis</strong>, which runs only when you ask
 for one; and</li>
 <li><strong>group sharing</strong>, which runs only after you also
-create or join a group, and only for the games you share with it.</li>
+create or join a group — or several, up to five — and only for the games
+you share with one of them.</li>
 </ul>
 <p>Both are described in full below.</p>
 <h2 id="developer-information">Developer Information</h2>
@@ -151,7 +153,9 @@ the group's name, this device's identifier in the group, and a record of
 which changes have been sent. The two group secrets (this device's
 access token and the group's invite code) are kept in the platform's
 secure storage (the Android Keystore; encrypted browser storage on the
-web), not in the database.</li>
+web), not in the database, and so is your <strong>nickname</strong> —
+one for all your groups, used as it is when you join another one and
+kept after you leave a group.</li>
 </ol>
 <h3 id="storage-technology">Storage technology</h3>
 <ul>
@@ -173,9 +177,9 @@ Everything else stays on your device until you delete it.</p>
 analysis of a finished game — of any game type — using a large language
 model (LLM). You choose the voice it is written in from a list of nine,
 and it answers in the language the app is displayed in. For a game
-shared with your group (see <a href="#group-sharing">Group Sharing</a>),
-the group's language and, if you have never picked a voice, the group's
-comment style apply instead.</p>
+shared with one of your groups (see <a href="#group-sharing">Group
+Sharing</a>), the group's language and, if you have never picked a
+voice, the group's comment style apply instead.</p>
 <p><strong>It is switched off until you supply a server.</strong> The
 app is published with no backend address, and none is compiled into it.
 Until you enter one in <strong>Settings → Server</strong>, the analysis
@@ -191,8 +195,8 @@ analysis screen and explicitly tap the button to generate one.</p>
 <p>When you request an analysis, the app sends the following for that
 game:</p>
 <ul>
-<li>the game's name, its game type, that type's scoring rule and
-thresholds, and the game's creation date;</li>
+<li>the game's name, its game type, that type's scoring rule, thresholds
+and maximum number of rounds, and the game's creation date;</li>
 <li>the voice you picked and the language the app is displayed in — both
 are settings of the app, not information about you;</li>
 <li>the <strong>names of the players</strong> in that game;</li>
@@ -261,22 +265,27 @@ the same games and scores up to date with each other.</p>
 <p><strong>It is off until you do three things.</strong> You must (1)
 enter the address of a server you host in <strong>Settings →
 Server</strong>; (2) create a group, or join one with an invite code
-someone gave you, in <strong>Settings → Group</strong>; and (3) share a
-game. While you are in a group, new games are shared by default — the
-switch is shown on the "New game" screen and you can turn it off — and
-an existing local game is shared only if you choose "Share with the
-group" on it. Games you do not share never leave your device.</p>
+someone gave you, in <strong>Settings → Groups</strong>; and (3) share a
+game. You can be in up to five groups on the same server — family and
+friends, say — and each shared game belongs to one of them only. While
+you are in a group, new games are shared by default: the "New game"
+screen shows a switch you can turn off when you are in one group, and
+with several a choice between "This device only" and each group,
+starting on the group you used last. An existing local game is shared
+only if you choose "Share with the group" on it, and with several groups
+you pick which one. Games you do not share never leave your device.</p>
 <h3 id="what-is-sent-1">What is sent</h3>
 <p>For each <strong>shared</strong> game, and kept up to date as you
 play:</p>
 <ul>
 <li>the game's name, its game type (name, icon, colour, elimination and
-game-over thresholds, its score keypad shortcut — a number and, if you
-typed one, a short label — <strong>any rules text you wrote for
-it</strong>, and — for one of the app's own preset types — the fixed
-identifier that says which preset it is, so that devices set to
-different languages agree on it), its scoring rule, its creation date
-and, once you declare the game over, the date you ended it;</li>
+game-over thresholds, its maximum number of rounds, its score keypad
+shortcut — a number and, if you typed one, a short label — <strong>any
+rules text you wrote for it</strong>, and — for one of the app's own
+preset types — the fixed identifier that says which preset it is, so
+that devices set to different languages agree on it), its scoring rule,
+its creation date and, once you declare the game over, the date you
+ended it;</li>
 <li>the <strong>names and colours of its players</strong>;</li>
 <li>every round: its number, <strong>any comment you typed on
 it</strong>, and its scores;</li>
@@ -284,19 +293,22 @@ it</strong>, and its scores;</li>
 </ul>
 <p>When you create or join a group, the app also sends the <strong>group
 name</strong> and the <strong>name you give this device</strong>, your
-nickname in the group (both typed by you). The server issues this device
-an identifier and a secret access token; the token authenticates each
-later request. If you change that nickname later (Settings → Group), the
-app sends the new one to the server, which replaces the old one; the
-other devices of the group see it the next time they list the group's
-devices.</p>
-<p>If you change the group's <strong>comment style or language</strong>
-(Settings → Group → Comments and usage), the app sends your choice — one
-of three styles and a language code — to the server, which keeps it with
-the group, where every member can see and change it. The server uses
-them for the AI analysis of the group's shared games, described above.
-The same screen reads from the server how much of the group's monthly AI
-budget has been spent; the app keeps none of it.</p>
+nickname (both typed by you). The nickname is <strong>one for all your
+groups</strong>: once this device has one, joining another group sends
+that same nickname without asking again, so the members of
+<strong>every</strong> group you are in see it. The server issues this
+device an identifier and a secret access token in each group; the token
+authenticates each later request. If you change your nickname later
+(Settings → Groups), the app sends the new one to the server of each of
+your groups, which replaces the old one; the other devices of each group
+see it the next time they list the group's devices.</p>
+<p>If you change a group's <strong>comment style or language</strong>
+(Settings → Groups → that group → Comments and usage), the app sends
+your choice — one of three styles and a language code — to the server,
+which keeps it with the group, where every member can see and change it.
+The server uses them for the AI analysis of the group's shared games,
+described above. The same screen reads from the server how much of the
+group's monthly AI budget has been spent; the app keeps none of it.</p>
 <p>Player names and round comments are chosen by you; please prefer
 first names or nicknames and keep anything sensitive out of
 comments.</p>
@@ -311,7 +323,7 @@ the server stores this data</strong>: the current state of each shared
 game, and a log of every change made to it, which is how devices catch
 up after being offline. The server also records, per device, its name,
 when it joined and when it was last seen.</li>
-<li><strong>To the other devices in the group</strong>, which download
+<li><strong>To the other devices in that group</strong>, which download
 the shared games from that server. Anyone who has the group's invite
 code can join the group and see its shared games, so share the code only
 with people you mean to share with; you can replace it in Settings.
@@ -325,25 +337,29 @@ us.</p>
 <h3 id="leaving-and-deleting">Leaving, and deleting</h3>
 <ul>
 <li><strong>Deleting a shared game</strong> deletes it on every device
-in the group. On the server it is marked deleted, but its earlier
+in its group. On the server it is marked deleted, but its earlier
 content remains in the change log.</li>
-<li><strong>Leaving the group</strong> (Settings → Group) revokes this
-device's access token — when the server can be reached at that moment;
-otherwise the token is only erased from the device — and turns your
-copies of the shared games back into local games. It does not remove the
-games from the server or from the other devices.</li>
-<li><strong>Removing another device</strong> (Settings → Group →
-Devices) revokes that device's access token, so it can no longer read or
-change the group's games, and replaces the invite code, since that
-device knew it. It does not erase the games already on that device.</li>
+<li><strong>Leaving a group</strong> (Settings → Groups → that group →
+Leave) revokes this device's access token in that group — when the
+server can be reached at that moment; otherwise the token is only erased
+from the device — and turns your copies of that group's shared games
+back into local games. Your other groups, and their games, are not
+affected. It does not remove the games from the server or from the other
+devices. Clearing the server address, or opening a configuration code of
+another server, leaves every group, after asking.</li>
+<li><strong>Removing another device</strong> (Settings → Groups → that
+group → Devices) revokes that device's access token, so it can no longer
+read or change the group's games, and replaces the invite code, since
+that device knew it. It does not erase the games already on that
+device.</li>
 <li><strong>Removing the data from the server</strong> is done by
 whoever operates it — normally you. The server software deletes a group
 and everything in it when its row is removed.</li>
 </ul>
 <h3 id="legal-basis">Legal basis</h3>
 <p>Consent, given by configuring a server, joining a group and sharing a
-game — and withdrawn by leaving the group or clearing the server
-address.</p>
+game with it — and withdrawn by leaving that group or clearing the
+server address.</p>
 <h2 id="reporting-an-ai-commentary">Reporting an AI Commentary</h2>
 <p>An analysis is written by an LLM and can be wrong or offensive. The
 analysis screen has a <strong>Report this commentary</strong> action. It
@@ -448,8 +464,8 @@ service.</p>
 <h3 id="gdpr-rights">GDPR rights</h3>
 <p>Users in the EEA and the UK have rights of access, rectification,
 erasure, restriction, portability and objection, and the right to
-withdraw consent at any time (by clearing the server address, leaving
-the group, or not using the analysis feature), as well as the right to
+withdraw consent at any time (by clearing the server address, leaving a
+group, or not using the analysis feature), as well as the right to
 complain to a supervisory authority. Since we hold no server-side copy
 of your data and cannot identify you, most of these rights are exercised
 directly on your device. To ask a question, use the contact details
@@ -538,36 +554,57 @@ with a new "Last Updated" date, and significant changes are announced
 through app updates on the Google Play Store.</p>
 <h3 id="version-history">Version History</h3>
 <ul>
-<li><strong>v2.12</strong> (September 25, 2026): A game type can have a
-score keypad shortcut (such as "×2" or "162"), set on some preset types
-and editable on every type, presets included. It is stored on your
+<li><p><strong>v2.15</strong> (November 25, 2026): One device can be in
+up to five groups on the same server. The "New game" screen offers a
+choice of group, starting on the one you used last; Settings → Groups
+lists your groups, each left on its own. Your one nickname is sent as it
+is when you join another group, so the members of every group you are in
+see it; it changes only when you rename it. No new recipient and no new
+category of information about you.</p></li>
+<li><p><strong>v2.14</strong> (November 25, 2026): Your nickname in your
+groups is now kept on your device, in secure storage with the group
+secrets — one nickname for every group you are in — so the app knows it
+after a restart without asking your server, and offers it when you join
+another group. A change of nickname is sent to each group this device is
+in. No new recipient and no new category of information about
+you.</p></li>
+<li><p><strong>v2.13</strong> (November 17, 2026): A game type can end
+after a maximum number of rounds (a number from 1 to 999, or none), set
+on the new preset Chouineurs and editable on every type. It is stored on
+your device with the type and, for a shared game, sent with its game
+type; an analysis request carries it with the type's other scoring
+rules. No new recipient and no new category of information about
+you.</p></li>
+<li><p><strong>v2.12</strong> (September 25, 2026): A game type can have
+a score keypad shortcut (such as "×2" or "162"), set on some preset
+types and editable on every type, presets included. It is stored on your
 device with the type and, for a shared game, sent with its game type: a
 number and, if you typed one, a label of at most 12 characters. No new
-recipient and no new category of information about you.</li>
-<li><strong>v2.11</strong> (September 24, 2026): The create and join
+recipient and no new category of information about you.</p></li>
+<li><p><strong>v2.11</strong> (September 24, 2026): The create and join
 dialogs now ask for your nickname in the group (the name the other
 devices see for this one), empty rather than pre-filled, and a device
 can change it later from Settings → Group
 (<code>PATCH /groups/devices/me</code>), which replaces the name stored
 on your server. No new recipient and no new category of information
-about you.</li>
-<li><strong>v2.10</strong> (September 19, 2026): The AI analysis of a
+about you.</p></li>
+<li><p><strong>v2.10</strong> (September 19, 2026): The AI analysis of a
 game shared with your group now goes through the group on your server:
 it is written in the group's language (and in the group's comment style
 if you never picked a voice), counts against the group's monthly AI
 budget, and the server keeps the generated text with the group. The
 request carries this device's group access token for that. An unshared
 game's analysis is unchanged. No new recipient and no new category of
-information about you.</li>
-<li><strong>v2.9</strong> (September 19, 2026): A member of a group can
-now read and change the group's comment style and language, and see how
-much of its monthly AI budget has been spent. The style and language are
-sent to your server, which already stored them with the group. No new
-recipient and no new category of information about you.</li>
-<li><strong>v2.8</strong> (September 18, 2026): Corrects the permissions
-section, which said the app declares "exactly one permission".
-<code>INTERNET</code> is still the only permission the app declares, but
-the released manifest also carries the app-private
+information about you.</p></li>
+<li><p><strong>v2.9</strong> (September 19, 2026): A member of a group
+can now read and change the group's comment style and language, and see
+how much of its monthly AI budget has been spent. The style and language
+are sent to your server, which already stored them with the group. No
+new recipient and no new category of information about you.</p></li>
+<li><p><strong>v2.8</strong> (September 18, 2026): Corrects the
+permissions section, which said the app declares "exactly one
+permission". <code>INTERNET</code> is still the only permission the app
+declares, but the released manifest also carries the app-private
 <code>DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</code> that the
 <code>androidx.core</code> library adds; the section now names it and
 says what it does. Also publishes two details added to the policy since
@@ -575,41 +612,42 @@ v2.7 that this page did not yet show: the rules text you can write for a
 game type is stored on your device and, for a shared game, sent with its
 game type; and a shared game type carries its elimination and game-over
 thresholds and, for one of the app's presets, the fixed identifier of
-that preset. No new recipient and no new category of information.</li>
-<li><strong>v2.7</strong> (September 16, 2026): The analysis is no
+that preset. No new recipient and no new category of
+information.</p></li>
+<li><p><strong>v2.7</strong> (September 16, 2026): The analysis is no
 longer restricted to one game type and no longer written in one fixed
 voice or one fixed language. Any finished game can be analysed, you pick
 the voice from a list of nine, and the text comes back in the language
 the app is displayed in. What that adds to what is sent: the game type's
 scoring rules, the voice you picked and that display language. No new
 recipient, no new category of information about you, and nothing is sent
-unless you ask for an analysis, exactly as before.</li>
-<li><strong>v2.6</strong> (September 16, 2026): A game can now be
+unless you ask for an analysis, exactly as before.</p></li>
+<li><p><strong>v2.6</strong> (September 16, 2026): A game can now be
 declared over explicitly, and a shared game carries that end date to the
 group's other devices alongside everything it already synchronised. No
 new recipient, no new category of information, and nothing is sent that
 a shared game did not already send — only one more date about a game you
-chose to share.</li>
-<li><strong>v2.5</strong> (September 14, 2026): Adds <strong>Reporting
-an AI Commentary</strong>. The analysis screen can open a prefilled
-email to the developer to report generated text; the app itself sends
-nothing, and the developer receives the report only if you send it from
-your email app.</li>
-<li><strong>v2.4</strong> (September 14, 2026): Group sharing now shows
-each device of a group the list of the group's devices — their names,
-when they joined and when they were last seen — and lets any of them
-remove another one. That information was already stored by the server
-(v2.3); what changed is that the group's other devices now receive it.
-Documents removing a device.</li>
-<li><strong>v2.3</strong> (September 13, 2026): Documents <strong>group
-sharing</strong>, which the app now implements: what a shared game
-sends, that the server you configure stores it with a change history,
-that the group's other devices receive it, how leaving and deleting
-work, and where the device's access token is kept. Removes the "Features
-Not Yet Active" section, which said the app did not use sync. Updates
-the permissions, security, retention and consent sections
-accordingly.</li>
-<li><strong>v2.2</strong> (September 11, 2026): The backend address
+chose to share.</p></li>
+<li><p><strong>v2.5</strong> (September 14, 2026): Adds
+<strong>Reporting an AI Commentary</strong>. The analysis screen can
+open a prefilled email to the developer to report generated text; the
+app itself sends nothing, and the developer receives the report only if
+you send it from your email app.</p></li>
+<li><p><strong>v2.4</strong> (September 14, 2026): Group sharing now
+shows each device of a group the list of the group's devices — their
+names, when they joined and when they were last seen — and lets any of
+them remove another one. That information was already stored by the
+server (v2.3); what changed is that the group's other devices now
+receive it. Documents removing a device.</p></li>
+<li><p><strong>v2.3</strong> (September 13, 2026): Documents
+<strong>group sharing</strong>, which the app now implements: what a
+shared game sends, that the server you configure stores it with a change
+history, that the group's other devices receive it, how leaving and
+deleting work, and where the device's access token is kept. Removes the
+"Features Not Yet Active" section, which said the app did not use sync.
+Updates the permissions, security, retention and consent sections
+accordingly.</p></li>
+<li><p><strong>v2.2</strong> (September 11, 2026): The backend address
 became a setting with <strong>no default</strong>. Earlier versions
 compiled in the address of a server run by the developer, so a ZapZap
 analysis was sent there. The published app now contains no server
@@ -617,24 +655,24 @@ address at all: the analysis feature is hidden until you enter one in
 Settings → Server, the server is one you host, and the developer neither
 operates a service for you nor receives your data. Also documents the
 network security configuration that lets a server on your own local
-network be reached over <code>http://</code>.</li>
-<li><strong>v2.1</strong> (September 9, 2026): Corrects the permissions
-section. v2.0 stated that the released app requests no permissions and
-that <code>INTERNET</code> was present only in development builds. That
-was true of the source at the time and made the ZapZap analysis unusable
-in a release build; the permission is now declared in the main manifest,
-so the shipped app declares <code>INTERNET</code>, for that one
-feature.</li>
-<li><strong>v2.0</strong> (September 9, 2026): Updated for CountScore
+network be reached over <code>http://</code>.</p></li>
+<li><p><strong>v2.1</strong> (September 9, 2026): Corrects the
+permissions section. v2.0 stated that the released app requests no
+permissions and that <code>INTERNET</code> was present only in
+development builds. That was true of the source at the time and made the
+ZapZap analysis unusable in a release build; the permission is now
+declared in the main manifest, so the shipped app declares
+<code>INTERNET</code>, for that one feature.</p></li>
+<li><p><strong>v2.0</strong> (September 9, 2026): Updated for CountScore
 1.1.0. Documents the optional ZapZap analysis feature, which sends game
 data to the CountScore backend and on to an LLM provider. Corrects the
 previous version's statement that no data is ever transmitted, which was
 accurate for 1.0.x but would not be for 1.1.0. Also corrects the
 permissions section: the app does not request
-<code>WAKE_LOCK</code>.</li>
-<li><strong>v1.0</strong> (November 9, 2025): Initial privacy policy for
-CountScore 1.0.0. Accurate for the 1.0.x releases, which contained no
-networking code.</li>
+<code>WAKE_LOCK</code>.</p></li>
+<li><p><strong>v1.0</strong> (November 9, 2025): Initial privacy policy
+for CountScore 1.0.0. Accurate for the 1.0.x releases, which contained
+no networking code.</p></li>
 </ul>
 <h2 id="contact-us">Contact Us</h2>
 <p><strong>Email</strong>: <a

@@ -11,6 +11,7 @@ library;
 import '../l10n/app_localizations.dart';
 import '../models/game_type.dart';
 import '../utils/game_type_name.dart';
+import 'sync/sync_schema.dart';
 import 'uuid.dart';
 
 /// Runs one statement, with optional positional arguments. `Database.execute`
@@ -72,6 +73,7 @@ const defaultRulesSlugs = <String, String>{
   'canasta': 'canasta',
   'wizard': 'wizard',
   'triomino': 'triomino',
+  'chouineurs': 'chouineurs', // schema v22
 };
 
 /// Schema v13, shared by both engines: `game_types.rules` and
@@ -338,6 +340,11 @@ Future<void> applyV17(SqlExecutor execute) async {
 /// `isDefault`. See .llmwiki/Schema.md.
 Future<void> applyV18(SqlExecutor execute) => applyV16(execute);
 
+/// The built-in keys added after schema v19, which [applyV19] never claims a
+/// keyless row for: Chouineurs (v22). The step that adds a type decides how it
+/// treats a user's homonym ([applyV22]: kept, keyless, and no second row).
+const builtinKeysAfterV19 = {'chouineurs'};
+
 /// Every name each built-in type with a ruleset is known by: its name in each
 /// of the ten locales (`game_type_name.dart`), the name it is seeded with, and —
 /// for the first ten — the name the pre-v14 seed wrote. A name two keys share,
@@ -346,6 +353,12 @@ Future<void> applyV18(SqlExecutor execute) => applyV16(execute);
 /// `other` is left out too. "Autre", "Other", "Otro" are what anyone calls a
 /// type of their own, and the built-in carries no ruleset, so claiming such a
 /// row would only swap the user's name for a localized one.
+///
+/// The keys of [builtinKeysAfterV19] are left out as well: [applyV19] repairs
+/// the built-ins of its own day, and must not claim a user's type for one added
+/// later — that row would get the newer type's settings from the step that
+/// adds it ([applyV22]) on a device upgrading through v19, and stay the user's
+/// on one already past it.
 ///
 /// The names keep their case: [applyV19] compares them `COLLATE NOCASE`, which
 /// folds ASCII only, so a lower-cased Cyrillic or accented name would never
@@ -362,6 +375,7 @@ Map<String, Set<String>> builtinNamesByKey() {
   for (final type in GameType.defaultGameTypes()) {
     final key = type.builtinKey!;
     if (!defaultRulesSlugs.containsKey(key)) continue;
+    if (builtinKeysAfterV19.contains(key)) continue;
     add(key, type.name);
     final seeded = GameType.seededNamesBeforeV14[key];
     if (seeded != null) add(key, seeded);
@@ -550,3 +564,182 @@ Future<void> applyV21(
       '(1, COALESCE((SELECT suppress FROM temp.v21_sync_flag), 0))');
   await execute('DROP TABLE temp.v21_sync_flag');
 }
+
+/// The built-in types seeded with a round limit, keyed on `builtin_key`:
+/// Chouineurs, 4 (`GameType.chouineurs`).
+Map<String, int> maxRoundsSeeds() => {
+      for (final type in GameType.defaultGameTypes())
+        type.builtinKey!: ?type.maxRounds,
+    };
+
+/// Schema v22, shared by both engines: `game_types.max_rounds`, the number of
+/// rounds after which a game of the type is over (`GameType.maxRounds`),
+/// INTEGER, nullable — null is no limit — and the built-in type Chouineurs,
+/// the first that ends on it.
+///
+/// Three steps:
+///
+/// 1. add the column. No back-fill of the existing built-ins: none of them
+///    ends on a round count, so NULL is what they mean;
+/// 2. **only when this run added the column**, give the live rows of
+///    [maxRoundsSeeds] their limit. The column is new, so a NULL there was
+///    never a choice. Two paths reach this with a Chouineurs row already
+///    present: the v14 seed of a device coming from before v14 (it writes the
+///    current catalogue, minus a column that does not exist yet), and a v21
+///    device that pulled Chouineurs from a newer member of its group. On a
+///    replay the column is there and this step is skipped, so a limit the user
+///    cleared stays cleared;
+/// 3. insert Chouineurs when **no row holds its key** — a tombstone included,
+///    so a type the user deleted is not resurrected — **and no live row has
+///    its name**, ignoring ASCII case: the [applyV14] step 3 pattern, so a
+///    user's own "Chouineurs" is kept and not doubled.
+///
+/// **The fill stays local**, as in [applyV21]: capture is suppressed around
+/// the step and `updated_at` does not move, so a group-linked Chouineurs does
+/// not push a 4 over whatever the group chose. The inserted row is new and
+/// linked to no group, so it captures nothing either way.
+///
+/// Idempotent: the column is checked before it is added, the fill runs only
+/// with it, and the insert is guarded on the key.
+Future<void> applyV22(
+  SqlExecutor execute,
+  Future<Set<String>> Function(String table) columnsOf,
+) async {
+  final existing = await columnsOf('game_types');
+  final added = !existing.contains('max_rounds');
+  if (added) {
+    await execute('ALTER TABLE game_types ADD COLUMN max_rounds INTEGER');
+  }
+  // SqlExecutor cannot read: the flag is saved in a temp table, as in
+  // [applyV21].
+  await execute('DROP TABLE IF EXISTS temp.v22_sync_flag');
+  await execute('CREATE TEMP TABLE v22_sync_flag AS '
+      'SELECT suppress FROM sync_flags WHERE id = 1');
+  await execute('INSERT OR REPLACE INTO sync_flags (id, suppress) VALUES (1, 1)');
+  if (added) {
+    for (final entry in maxRoundsSeeds().entries) {
+      await execute(
+        'UPDATE game_types SET max_rounds = ? '
+        'WHERE builtin_key = ? AND deleted_at IS NULL AND max_rounds IS NULL',
+        [entry.value, entry.key],
+      );
+    }
+  }
+
+  final columnsNow = await columnsOf('game_types');
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final type = GameType.chouineurs();
+  final values = Map<String, Object?>.from(type.toMap())
+    ..remove('id')
+    ..removeWhere((column, _) => !columnsNow.contains(column));
+  values['uuid'] = newUuid();
+  values['created_at'] = now;
+  values['updated_at'] = now;
+  final columns = values.keys.join(', ');
+  final placeholders = List.filled(values.length, '?').join(', ');
+  await execute(
+    'INSERT INTO game_types ($columns) SELECT $placeholders '
+    'WHERE NOT EXISTS (SELECT 1 FROM game_types WHERE builtin_key = ?) '
+    'AND NOT EXISTS (SELECT 1 FROM game_types '
+    '                WHERE name = ? COLLATE NOCASE AND deleted_at IS NULL)',
+    [...values.values, type.builtinKey, type.name],
+  );
+
+  await execute('INSERT OR REPLACE INTO sync_flags (id, suppress) VALUES '
+      '(1, COALESCE((SELECT suppress FROM temp.v22_sync_flag), 0))');
+  await execute('DROP TABLE temp.v22_sync_flag');
+}
+
+/// The sync bookkeeping tables that tell groups apart from schema v23.
+const syncTablesByGroup = ['outbox', 'sync_inbox', 'entity_versions'];
+
+/// Schema v23, shared by both engines and by both fresh-install paths: the sync
+/// queue tells groups apart, so a device can belong to several
+/// (`wip/done/2026-11-17-belong-to-several-groups.md`, step 2).
+///
+/// 1. `group_id TEXT` on [syncTablesByGroup]. Nullable, as an added column
+///    must be; nothing writes a NULL there from v23 on.
+/// 2. **Only for a table this run added the column to**, a back-fill from the
+///    one membership an upgraded install can have — before v23 `join` emptied
+///    `sync_state` and `leave` emptied every sync table, so whatever is queued
+///    belongs to that group. A row no membership claims (none was ever made,
+///    or a legacy `sync_state` row without a device) could never be pushed,
+///    pulled or counted: it goes. On a replay the column is there, and
+///    nothing is re-attributed to whichever group happens to come first.
+/// 3. Indexes on `(group_id, …)`, for the per-group reads of `SyncStore`.
+/// 4. The capture triggers rewritten to queue for a group
+///    ([syncV23CaptureStatements]): a player or game type linked into two
+///    groups is queued once for each.
+///
+/// `entity_versions` keeps its key `(entity_type, entity_uuid)`: the uuid is
+/// the one the server knows, and the server refuses a uuid another group
+/// already holds, so one entity is never in two groups' versions.
+///
+/// Idempotent: each column is checked before it is added, the back-fill runs
+/// only with it, and the indexes and triggers are `IF NOT EXISTS` (the triggers
+/// dropped first).
+Future<void> applyV23(
+  SqlExecutor execute,
+  Future<Set<String>> Function(String table) columnsOf,
+) async {
+  final added = <String>[];
+  for (final table in syncTablesByGroup) {
+    if ((await columnsOf(table)).contains('group_id')) continue;
+    await execute('ALTER TABLE $table ADD COLUMN group_id TEXT');
+    added.add(table);
+  }
+  for (final table in added) {
+    await execute(
+      'UPDATE $table SET group_id = (SELECT group_id FROM sync_state '
+      'WHERE device_id IS NOT NULL ORDER BY rowid LIMIT 1) WHERE group_id IS NULL',
+    );
+    await execute('DELETE FROM $table WHERE group_id IS NULL');
+  }
+  await execute('CREATE INDEX IF NOT EXISTS idx_outbox_group_unsent '
+      'ON outbox(group_id, sent_at, id)');
+  await execute('CREATE INDEX IF NOT EXISTS idx_sync_inbox_group_seq '
+      'ON sync_inbox(group_id, server_seq)');
+  await execute('CREATE INDEX IF NOT EXISTS idx_entity_versions_group '
+      'ON entity_versions(group_id)');
+  for (final statement in syncV23CaptureStatements) {
+    await execute(statement);
+  }
+}
+
+/// Schema v24, shared by both engines: a player can be **added back** to a
+/// shared game (`wip/done/2026-11-25-a-pulled-membership-upsert-undoes-a-delete.md`).
+///
+/// A membership removed from a shared game is a tombstone: the row stays, with
+/// its uuid, so its delete reaches the group and wins there. Until v24
+/// `idx_game_players_unique` held `(gameId, player_id)` unique over every row,
+/// tombstones included, so adding the same player back failed on the insert
+/// (`UNIQUE constraint failed`). The index now holds over live rows only — as
+/// the server's unique rules do — and adding a player back inserts a new
+/// membership, under a new uuid: the old one stays deleted on every device.
+///
+/// It also adds `game_player_aliases`: a membership another device added
+/// under its own uuid, for a player this device had already added to the
+/// game, is merged into this device's row, and the alias says which row.
+/// A later delete or edit of that uuid then reaches that row only — not the
+/// membership added back since, which a fallback on `(game, player)` would
+/// pick (`SyncStore._applyGamePlayer`).
+///
+/// Shared by both fresh-install paths too, so a PWA whose `user_version` was
+/// lost and that reruns `onCreate` drops the v9 index as well.
+///
+/// Idempotent: the old index is dropped if it is there, the new one and the
+/// table created if they are not.
+Future<void> applyV24(SqlExecutor execute) async {
+  await execute('DROP INDEX IF EXISTS idx_game_players_unique');
+  await execute(gamePlayersLiveIndex);
+  await execute('CREATE TABLE IF NOT EXISTS game_player_aliases ('
+      'alias_uuid TEXT NOT NULL PRIMARY KEY, '
+      'game_player_uuid TEXT NOT NULL, '
+      'group_id TEXT NOT NULL)');
+  await execute('CREATE INDEX IF NOT EXISTS idx_game_player_aliases_group '
+      'ON game_player_aliases(group_id)');
+}
+
+/// One live membership per `(game, player)`; tombstones do not count (v24).
+const gamePlayersLiveIndex = 'CREATE UNIQUE INDEX IF NOT EXISTS idx_game_players_live '
+    'ON game_players(gameId, player_id) WHERE deleted_at IS NULL';

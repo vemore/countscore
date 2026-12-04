@@ -51,15 +51,17 @@ class _Device {
   late final DriftScoreRepository scores;
   late final DriftGameTypeRepository gameTypes;
   late String token;
+  late String groupId;
 
   BackendClient get client => BackendClient(_url!);
 
   Future<void> enter(GroupMembership m) async {
     token = m.deviceToken;
+    groupId = m.groupId;
     await store.join(m);
   }
 
-  Future<SyncPassResult> sync() => SyncEngine(store, client, token).run();
+  Future<SyncPassResult> sync() => SyncEngine(store, client, token, groupId).run();
 
   Future<Game> onlyGame() async => (await games.getAll()).single;
 
@@ -163,6 +165,39 @@ void main() {
         KeypadShortcut.add(20));
   });
 
+  test("a type's round limit reaches the other device, a change comes back, "
+      'and a clear travels too', () async {
+    final typeId = await a.gameTypes.create(GameType(
+      name: 'Quatre manches',
+      iconCodePoint: 0xe000,
+      cardColorValue: 0xFF795548,
+      isLowestScoreWins: false,
+      maxRounds: 4,
+    ));
+    final gameId = await a.games.create(
+        Game(name: 'Vendredi', isLowestScoreWins: false, gameTypeId: typeId));
+    await a.players.create(Player(gameId: gameId, name: 'Alice', orderIndex: 0));
+    await a.store.shareGame(gameId, (await a.store.membership())!.groupId);
+    expect((await a.sync()).failure, isNull);
+    expect(await a.store.pendingCount(), 0);
+    expect((await b.sync()).failure, isNull);
+
+    final onB0 = (await b.gameTypes.getAll())
+        .singleWhere((t) => t.name == 'Quatre manches');
+    expect(onB0.maxRounds, 4);
+
+    await b.gameTypes.update(onB0.copyWith(maxRounds: 6));
+    expect((await b.sync()).failure, isNull);
+    expect((await a.sync()).failure, isNull);
+    expect((await a.gameTypes.getById(typeId))!.maxRounds, 6);
+
+    final onA = (await a.gameTypes.getById(typeId))!;
+    await a.gameTypes.update(onA.copyWith(clearMaxRounds: true));
+    expect((await a.sync()).failure, isNull);
+    expect((await b.sync()).failure, isNull);
+    expect((await b.gameTypes.getById(onB0.id!))!.maxRounds, isNull);
+  });
+
   test('the same round entered on both devices is renumbered, nothing lost', () async {
     final gameId = await a.games.create(Game(name: 'Course', isLowestScoreWins: false));
     await a.players.create(Player(gameId: gameId, name: 'Alice', orderIndex: 0));
@@ -232,6 +267,66 @@ void main() {
       expect((await device.players.getGameCountsByName()).values, [2],
           reason: device.label);
     }
+  });
+
+  test('a new player under a name a renamed one was shared with reaches the other device',
+      () async {
+    final groupId = (await a.store.membership())!.groupId;
+    final first = await a.games.create(Game(name: 'Lundi', isLowestScoreWins: true, gameTypeId: 1));
+    await a.players.create(Player(gameId: first, name: 'Thibaut', orderIndex: 0));
+    await a.store.shareGame(first, groupId);
+    expect((await a.sync()).failure, isNull);
+
+    // "Thibaut" becomes "Thibaut D", and a second Thibaut joins a new shared game.
+    await a.players.renameByName('Thibaut', 'Thibaut D');
+    final second = await a.games.create(Game(name: 'Mardi', isLowestScoreWins: true, gameTypeId: 1));
+    final thibaut = await a.players.create(Player(gameId: second, name: 'Thibaut', orderIndex: 0));
+    final alice = await a.players.create(Player(gameId: second, name: 'Alice', orderIndex: 1));
+    final r1 = await a.rounds.create(Round(gameId: second, roundNumber: 1));
+    await a.scores.create(Score(playerId: thibaut, roundId: r1, value: 6));
+    await a.scores.create(Score(playerId: alice, roundId: r1, value: 2));
+    await a.store.shareGame(second, groupId);
+
+    expect((await a.sync()).failure, isNull);
+    expect(await a.store.pendingCount(), 0);
+    expect(await a.store.rejectedCount(), 0);
+    expect((await b.sync()).failure, isNull);
+
+    final onB = (await b.games.getAll()).singleWhere((g) => g.name == 'Mardi');
+    expect(await b.totals(onB.id!), {'Thibaut': 6, 'Alice': 2});
+    final lundi = (await b.games.getAll()).singleWhere((g) => g.name == 'Lundi');
+    expect((await b.players.getByGame(lundi.id!)).map((p) => p.name), ['Thibaut D']);
+  });
+
+  test('a player renamed then deleted keeps its old games apart from a new player of its name',
+      () async {
+    final groupId = (await a.store.membership())!.groupId;
+    final first = await a.games.create(Game(name: 'Lundi', isLowestScoreWins: true, gameTypeId: 1));
+    await a.players.create(Player(gameId: first, name: 'Thibaut', orderIndex: 0));
+    await a.store.shareGame(first, groupId);
+    expect((await a.sync()).failure, isNull);
+    expect((await b.sync()).failure, isNull);
+
+    // Renamed and deleted with no sync in between, then the name is taken again.
+    await a.players.renameByName('Thibaut', 'Thibaut D');
+    await a.players.deleteByName('Thibaut D');
+    final second = await a.games.create(Game(name: 'Mardi', isLowestScoreWins: true, gameTypeId: 1));
+    await a.players.create(Player(gameId: second, name: 'Thibaut', orderIndex: 0));
+    await a.store.shareGame(second, groupId);
+    expect((await a.sync()).failure, isNull);
+    expect(await a.store.pendingCount(), 0);
+    expect(await a.store.rejectedCount(), 0);
+    expect((await b.sync()).failure, isNull);
+
+    Future<List<String>> namesOnB(String game) async => [
+          for (final p in await b.players
+              .getByGame((await b.games.getAll()).singleWhere((g) => g.name == game).id!))
+            p.name,
+        ];
+    expect(await namesOnB('Lundi'), isEmpty, reason: 'the old membership delete reached B');
+    expect(await namesOnB('Mardi'), ['Thibaut']);
+    expect(await b.players.getAllNames(), contains('Thibaut D'),
+        reason: 'the old person is not renamed into the new one on B');
   });
 
   test('leaving keeps the games as local ones', () async {

@@ -12,6 +12,7 @@ import '../providers/group_provider.dart';
 import '../providers/game_provider.dart';
 import '../providers/game_type_provider.dart';
 import '../providers/settings_provider.dart';
+import '../utils/compact_landscape.dart';
 import '../utils/game_type_name.dart';
 import '../utils/player_colors.dart';
 import '../utils/undo_snack_bar.dart';
@@ -24,6 +25,8 @@ import '../services/review_prompt.dart';
 import '../widgets/board_lanes.dart';
 import '../widgets/board_rows.dart';
 import '../widgets/dice_roller_dialog.dart';
+import '../widgets/group_badge.dart';
+import '../widgets/share_group_dialog.dart';
 import '../widgets/score_keypad_sheet.dart';
 import '../widgets/turn_timer_dialog.dart';
 import '../widgets/who_starts_dialog.dart';
@@ -67,6 +70,10 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
   /// device only, and read back into this flag by [_dismissalLoaded] — so
   /// leaving the board and coming back does not ask again.
   bool _gameOverDismissed = false;
+
+  /// The one-row-per-player board's order, held here because the compact
+  /// landscape layout draws its selector in the app bar (not remembered).
+  bool _rowsByRank = false;
 
   /// The stored "Continue playing" for this game, read once when the board
   /// opens. Every check awaits it, so a round added in the first frames cannot
@@ -119,7 +126,7 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
     super.dispose();
   }
 
-  /// The current game and every player's total, as last seen by
+  /// The current game, its round count and every player's total, as last seen by
   /// [_checkGameOverOnTotals].
   String? _totalsSeen;
 
@@ -128,6 +135,9 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
     return [
       game?.id,
       game?.isFinished,
+      // The round count too: a type with a round limit ends on it, and a
+      // pulled round of zeros moves no total.
+      _gameProvider.currentRounds.length,
       for (final p in _gameProvider.currentPlayers)
         '${p.id}:${_gameProvider.getPlayerTotal(p.id!)}',
     ].join(',');
@@ -195,28 +205,15 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
   Future<void> _shareGame(GameProvider gameProvider, GroupProvider group) async {
     final l10n = AppLocalizations.of(context)!;
     final game = gameProvider.currentGame;
-    if (game == null) return;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.shareWithGroup),
-        content: Text(l10n.shareGameConfirm(group.groupName ?? '')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.shareWithGroup),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true || !mounted) return;
+    if (game == null || !group.isJoined) return;
+    // One group: today's confirmation naming it. Several: which one.
+    final groupId = await showShareGroupDialog(context, group.memberships);
+    // Left while the dialog was open: the game stays local, as the menu no
+    // longer offers to share it.
+    if (groupId == null || !mounted || group.session(groupId) == null) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await group.shareGame(game.id!);
+      await group.shareGame(game.id!, groupId);
       await gameProvider.loadGame(game.id!);
       messenger.showSnackBar(SnackBar(content: Text(l10n.gameSharedDone)));
     } on GroupActionException catch (e) {
@@ -229,20 +226,37 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    // A phone on its side: a shorter app bar, denser lanes, and the round
+    // button in a rail beside the grid instead of a bar under it. Portrait
+    // and every taller window keep the layout below unchanged.
+    final landscape = compactLandscapeOf(context);
     return Scaffold(
       appBar: AppBar(
-        title: Consumer<GameProvider>(
-          builder: (context, gameProvider, child) {
+        toolbarHeight: compactToolbarHeightOf(context),
+        title: Consumer2<GameProvider, GameTypeProvider>(
+          builder: (context, gameProvider, gameTypeProvider, child) {
             final game = gameProvider.currentGame;
+            final typeId = game?.gameTypeId;
+            final progress = _roundProgress(
+              typeId == null ? null : gameTypeProvider.getGameTypeById(typeId),
+              gameProvider.currentRounds.length,
+            );
             return Row(
               children: [
                 Flexible(child: Text(game?.name ?? l10n.game, overflow: TextOverflow.ellipsis)),
+                // Only for a type that ends on a round count: where the game
+                // stands against it ("Round 3 of 4").
+                if (progress != null) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    l10n.boardRoundProgress(progress.current, progress.total),
+                    key: const Key('board_round_progress'),
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ],
                 if (game?.isShared ?? false) ...[
                   const SizedBox(width: 8),
-                  Tooltip(
-                    message: l10n.gameSharedBadge,
-                    child: const Icon(Icons.cloud_done_outlined, size: 20),
-                  ),
+                  Flexible(child: GroupBadge(groupId: game!.groupId!)),
                 ],
                 // The list shows a finished game as finished; the board used to
                 // show nothing at all, so the two disagreed about a fact one of
@@ -258,6 +272,16 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
                     labelStyle: Theme.of(context).textTheme.labelSmall,
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ],
+                // On a phone on its side the order switch sits beside the
+                // name instead of taking a line of the board.
+                if (landscape && _boardView(context) == BoardView.rows) ...[
+                  const SizedBox(width: 16),
+                  BoardOrderSelector(
+                    compact: true,
+                    byRank: _rowsByRank,
+                    onChanged: (v) => setState(() => _rowsByRank = v),
                   ),
                 ],
               ],
@@ -537,6 +561,10 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
                 _editScore(gameProvider, gameType, player, round),
           );
 
+          if (landscape) {
+            return _landscapeBody(context, gameProvider, gameType, board);
+          }
+
           return Column(
             children: [
               Expanded(
@@ -575,14 +603,88 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
     );
   }
 
-  bool _checkGameOverCondition(GameProvider gameProvider, GameType? gameType) {
-    if (gameType?.gameOverConditionType == null || gameType?.gameOverThreshold == null) {
-      return false;
-    }
+  /// Width of the landscape rail that holds the round button.
+  static const double _railWidth = 112;
 
+  /// The board of the compact landscape layout (`compactLandscapeOf`): the
+  /// lanes — dense — or the rows, and beside them, at the end, a rail with
+  /// the round button at the bottom, where a thumb holding the phone sideways
+  /// rests. Kept clear of a side camera cutout and a side navigation bar.
+  Widget _landscapeBody(BuildContext context, GameProvider gameProvider,
+      GameType? gameType, BoardData board) {
+    final l10n = AppLocalizations.of(context)!;
+    final finished = gameProvider.currentGame?.isFinished ?? false;
+    return SafeArea(
+      top: false,
+      child: Row(
+        children: [
+          Expanded(
+            child: _boardView(context) == BoardView.rows
+                ? BoardRows(data: board, byRank: _rowsByRank)
+                : BoardLanes(data: board, dense: true),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 12, 12),
+            child: SizedBox(
+              width: _railWidth,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  // Disabled while the game is finished, as in portrait.
+                  FilledButton(
+                    key: const Key('board_add_round'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(_railWidth, 72),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 10),
+                    ),
+                    onPressed: finished
+                        ? null
+                        : () => _enterRound(gameProvider, gameType),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.add),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.boardRoundButton(gameProvider.nextRoundNumber),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The round being played out of the type's limit, or null for a type
+  /// without one. The round in progress is the next one until the limit is
+  /// reached, then the last one played — "Round 4 of 4" on a finished game,
+  /// "Round 5 of 4" on one the table chose to continue.
+  static ({int current, int total})? _roundProgress(
+      GameType? gameType, int roundsPlayed) {
+    final limit = gameType?.maxRounds;
+    if (limit == null) return null;
+    final current = roundsPlayed < limit ? roundsPlayed + 1 : roundsPlayed;
+    return (current: current, total: limit);
+  }
+
+  /// Whether the type's end rule holds: a total condition, or the round limit
+  /// (schema v22) — either alone ends the game. `GameType.isGameOver` decides
+  /// both, so a type with a round limit and no threshold still ends.
+  bool _checkGameOverCondition(GameProvider gameProvider, GameType? gameType) {
+    if (gameType == null) return false;
     final players = gameProvider.currentPlayers;
     final playerTotals = players.map((p) => gameProvider.getPlayerTotal(p.id!)).toList();
-    return gameType!.isGameOver(playerTotals);
+    return gameType.isGameOver(playerTotals,
+        roundCount: gameProvider.currentRounds.length);
   }
 
   /// Opens the end screen once per crossing of the threshold.
