@@ -15,10 +15,15 @@ The client address is ``request.client.host`` and nothing else. Behind Synology 
 Station, ``TrustedProxyMiddleware`` (``app/services/trusted_proxy.py``) has already set it
 from the proxy's ``X-Real-IP``; ``X-Forwarded-For`` is never read, because Web Station
 passes it through exactly as the client wrote it.
+
+An IPv6 client is keyed on its /64: one subscriber holds a whole /64 and can pick any address
+in it per request, so a /128 key would give each request a fresh bucket. Cloudflare serves
+IPv6 to visitors even when the origin has none, which makes this reachable in production.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import time
 from dataclasses import dataclass
 
@@ -43,7 +48,18 @@ _last_sweep = 0.0
 
 def client_ip(request: Request) -> str:
     """Client IP as the trusted-proxy middleware resolved it — see the module docstring."""
-    return request.client.host if request.client else "unknown"
+    if not request.client:
+        return "unknown"
+    host = request.client.host
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
 
 
 def reset() -> None:

@@ -199,7 +199,11 @@ def create_app() -> FastAPI:
 
     # Added last, so it runs first: every middleware and route after it, the rate limits
     # included, sees the client address the trusted proxy vouched for.
-    app.add_middleware(TrustedProxyMiddleware, trusted_ips=settings.trusted_proxy_ips_list)
+    app.add_middleware(
+        TrustedProxyMiddleware,
+        trusted_ips=settings.trusted_proxy_ips_list,
+        cloudflare_ranges=settings.cloudflare_ip_ranges_list,
+    )
 
     api_routers = (groups.router, sync.router, comments.router)
     for router in api_routers:
