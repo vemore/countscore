@@ -699,6 +699,14 @@
 
   "pwaUpdateReload": "Muat ulang",
 
+  "appUpdateAvailable": "Versi baru CountScore tersedia",
+
+  "appUpdateDownload": "Perbarui",
+
+  "appUpdateDownloaded": "Versi baru CountScore telah diunduh",
+
+  "appUpdateRestart": "Mulai ulang",
+
   "thresholdIsRequired": "Ambang batas diperlukan untuk kondisi ini",
 
   "thresholdTooLarge": "Ambang batas tidak dapat melebihi {max}",

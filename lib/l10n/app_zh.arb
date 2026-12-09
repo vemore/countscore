@@ -670,6 +670,14 @@
 
   "pwaUpdateReload": "重新加载",
 
+  "appUpdateAvailable": "CountScore 有新版本可用",
+
+  "appUpdateDownload": "更新",
+
+  "appUpdateDownloaded": "CountScore 新版本已下载",
+
+  "appUpdateRestart": "重新启动",
+
   "thresholdIsRequired": "此条件需要设置一个阈值",
 
   "thresholdTooLarge": "阈值不能超过 {max}",

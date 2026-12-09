@@ -1514,6 +1514,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get pwaUpdateReload => 'دوبارہ لوڈ کریں';
 
   @override
+  String get appUpdateAvailable => 'CountScore کا ایک نیا ورژن دستیاب ہے';
+
+  @override
+  String get appUpdateDownload => 'اپ ڈیٹ کریں';
+
+  @override
+  String get appUpdateDownloaded => 'CountScore کا نیا ورژن ڈاؤن لوڈ ہو گیا ہے';
+
+  @override
+  String get appUpdateRestart => 'دوبارہ شروع کریں';
+
+  @override
   String get thresholdIsRequired => 'اس شرط کے لیے حد ضروری ہے';
 
   @override

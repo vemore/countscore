@@ -1559,6 +1559,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get pwaUpdateReload => 'إعادة التحميل';
 
   @override
+  String get appUpdateAvailable => 'يتوفر إصدار جديد من CountScore';
+
+  @override
+  String get appUpdateDownload => 'تحديث';
+
+  @override
+  String get appUpdateDownloaded => 'تم تنزيل الإصدار الجديد من CountScore';
+
+  @override
+  String get appUpdateRestart => 'إعادة التشغيل';
+
+  @override
   String get thresholdIsRequired => 'هذا الشرط يتطلب حدًا';
 
   @override

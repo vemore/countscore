@@ -325,6 +325,10 @@ Seventeen components shared out of the screens:
   `MaterialApp.builder` in `main.dart`: on the web, once the service worker has a deploy's
   build waiting, a snackbar that stays until acted on (`pwaUpdateReady`, action
   `pwaUpdateReload`) and applies it. Does nothing off the web ([[Web]], "Offline and updates").
+- `app_update_listener.dart` — `AppUpdateListener`, inside `PwaUpdateListener` in the same
+  builder: on an Android build installed from Play, the in-app update prompt, a
+  `MaterialBanner` (Play's flexible flow — *Update*, then *Restart*; closing *Update* snoozes
+  it for three days, *Restart* comes back at every start) ([[AppUpdates]]).
 
 ### Services — `lib/services/`
 
@@ -355,6 +359,9 @@ Seventeen components shared out of the screens:
 - `pwa_update.dart` — `listenForPwaUpdate` / `applyPwaUpdate`: `dart:js_interop` over the
   `window.countscorePwa` object `web/flutter_bootstrap.js` defines (`pwa_update_web.dart`),
   and a no-op stub on native (`pwa_update_stub.dart`) ([[Web]]).
+- `app_update.dart` — `AppUpdateSource` (the Play seam), `PlayAppUpdateSource` over
+  `in_app_update`, and `AppUpdatePrompt`, the snooze (SharedPreferences
+  `appUpdateSnoozedUntil`) ([[AppUpdates]]).
 - `game_over_dismissals.dart` — `GameOverDismissals`: the games whose rule-raised end screen was
   answered "Continue playing", on this device only (SharedPreferences
   `gameOverDismissed.<game uuid>`; not synced, no schema). A deleted game leaves its key

@@ -670,6 +670,14 @@
 
   "pwaUpdateReload": "Recargar",
 
+  "appUpdateAvailable": "Hay una nueva versión de CountScore disponible",
+
+  "appUpdateDownload": "Actualizar",
+
+  "appUpdateDownloaded": "La nueva versión de CountScore se ha descargado",
+
+  "appUpdateRestart": "Reiniciar",
+
   "thresholdIsRequired": "Se requiere un umbral para esta condición",
 
   "thresholdTooLarge": "El umbral no puede exceder {max}",

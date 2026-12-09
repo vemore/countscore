@@ -670,6 +670,14 @@
 
   "pwaUpdateReload": "إعادة التحميل",
 
+  "appUpdateAvailable": "يتوفر إصدار جديد من CountScore",
+
+  "appUpdateDownload": "تحديث",
+
+  "appUpdateDownloaded": "تم تنزيل الإصدار الجديد من CountScore",
+
+  "appUpdateRestart": "إعادة التشغيل",
+
   "thresholdIsRequired": "هذا الشرط يتطلب حدًا",
 
   "thresholdTooLarge": "لا يمكن أن يتجاوز الحد {max}",

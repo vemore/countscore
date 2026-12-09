@@ -670,6 +670,14 @@
 
   "pwaUpdateReload": "Перезагрузить",
 
+  "appUpdateAvailable": "Доступна новая версия CountScore",
+
+  "appUpdateDownload": "Обновить",
+
+  "appUpdateDownloaded": "Новая версия CountScore загружена",
+
+  "appUpdateRestart": "Перезапустить",
+
   "thresholdIsRequired": "Для этого условия необходим порог",
 
   "thresholdTooLarge": "Порог не может быть больше {max}",

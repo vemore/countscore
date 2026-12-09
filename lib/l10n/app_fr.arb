@@ -2476,6 +2476,26 @@
     "description": "PWA only: action of the new-version snackbar; reloads the page onto the new build"
   },
 
+  "appUpdateAvailable": "Une nouvelle version de CountScore est disponible",
+  "@appUpdateAvailable": {
+    "description": "Android only: banner shown at start when Google Play has a newer version of the app; its Close action hides it for three days"
+  },
+
+  "appUpdateDownload": "Mettre à jour",
+  "@appUpdateDownload": {
+    "description": "Android only: action of the new-version banner; starts the Play download in the background"
+  },
+
+  "appUpdateDownloaded": "La nouvelle version de CountScore est téléchargée",
+  "@appUpdateDownloaded": {
+    "description": "Android only: banner shown once Google Play has downloaded the new version and waits for a restart; offered again at every start until the restart"
+  },
+
+  "appUpdateRestart": "Redémarrer",
+  "@appUpdateRestart": {
+    "description": "Android only: action of the downloaded-update banner; restarts the app onto the new version"
+  },
+
   "thresholdIsRequired": "Un seuil est obligatoire pour cette condition",
   "@thresholdIsRequired": {
     "description": "Error under the threshold field of the game-type editor when a condition type is chosen and the threshold is left empty"

@@ -697,6 +697,14 @@
 
   "pwaUpdateReload": "Tải lại",
 
+  "appUpdateAvailable": "Đã có phiên bản mới của CountScore",
+
+  "appUpdateDownload": "Cập nhật",
+
+  "appUpdateDownloaded": "Đã tải xong phiên bản mới của CountScore",
+
+  "appUpdateRestart": "Khởi động lại",
+
   "thresholdIsRequired": "Ngưỡng là bắt buộc cho điều kiện này",
 
   "thresholdTooLarge": "Ngưỡng không thể vượt quá {max}",

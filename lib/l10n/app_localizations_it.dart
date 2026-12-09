@@ -1519,6 +1519,20 @@ class AppLocalizationsIt extends AppLocalizations {
   String get pwaUpdateReload => 'Ricarica';
 
   @override
+  String get appUpdateAvailable =>
+      'È disponibile una nuova versione di CountScore';
+
+  @override
+  String get appUpdateDownload => 'Aggiorna';
+
+  @override
+  String get appUpdateDownloaded =>
+      'La nuova versione di CountScore è stata scaricata';
+
+  @override
+  String get appUpdateRestart => 'Riavvia';
+
+  @override
   String get thresholdIsRequired =>
       'Una soglia è richiesta per questa condizione';
 

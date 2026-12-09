@@ -108,8 +108,8 @@ one appearing on the other's open board within seconds.
 
 ### Feature guards
 
-`kIsWeb` guards one feature in Settings, plus the review prompt and the conditional export
-in `connection.dart`:
+`kIsWeb` guards one feature in Settings, plus the review prompt, the Android update prompt
+and the conditional export in `connection.dart`:
 
 - `lib/providers/settings_provider.dart` — `supportsDbExportImport => !kIsWeb`, and
   export/import throw `UnsupportedError` on the web: they need `dart:io`.
@@ -119,6 +119,8 @@ in `connection.dart`:
   pads its bottom with `withBottomInset` plus 16, so the last row clears the gesture
   bar (`test/screens/settings_screen_test.dart`).
 - `lib/services/review_prompt.dart` — no Play review sheet in a browser.
+- `lib/services/app_update.dart` — no Play update prompt in a browser
+  (`PlayAppUpdateSource.supported`); the PWA has its own ([[AppUpdates]]).
 - `lib/main.dart` — a configuration QR's `#/join?…` route is read out of the address bar
   before `runApp` (`lib/services/join_link_location_web.dart`, `dart:js_interop`; the
   native stub reads nothing), and in an Android browser the PWA offers the app before its

@@ -1518,6 +1518,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pwaUpdateReload => 'Yeniden yükle';
 
   @override
+  String get appUpdateAvailable => 'CountScore\'un yeni bir sürümü mevcut';
+
+  @override
+  String get appUpdateDownload => 'Güncelle';
+
+  @override
+  String get appUpdateDownloaded => 'CountScore\'un yeni sürümü indirildi';
+
+  @override
+  String get appUpdateRestart => 'Yeniden başlat';
+
+  @override
   String get thresholdIsRequired => 'Bu koşul için eşik değeri gereklidir';
 
   @override

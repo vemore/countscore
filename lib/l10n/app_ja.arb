@@ -670,6 +670,14 @@
 
   "pwaUpdateReload": "再読み込み",
 
+  "appUpdateAvailable": "CountScore の新しいバージョンがあります",
+
+  "appUpdateDownload": "更新",
+
+  "appUpdateDownloaded": "CountScore の新しいバージョンをダウンロードしました",
+
+  "appUpdateRestart": "再起動",
+
   "thresholdIsRequired": "この条件にはしきい値が必要です",
 
   "thresholdTooLarge": "しきい値は{max}を超えられません",

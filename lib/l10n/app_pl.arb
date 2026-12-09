@@ -805,6 +805,14 @@
 
   "pwaUpdateReload": "Załaduj ponownie",
 
+  "appUpdateAvailable": "Dostępna jest nowa wersja CountScore",
+
+  "appUpdateDownload": "Aktualizuj",
+
+  "appUpdateDownloaded": "Nowa wersja CountScore została pobrana",
+
+  "appUpdateRestart": "Uruchom ponownie",
+
   "thresholdIsRequired": "Próg jest wymagany dla tego warunku",
 
   "thresholdTooLarge": "Próg nie może być większy niż {max}",

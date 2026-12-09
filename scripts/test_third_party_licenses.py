@@ -45,6 +45,7 @@ dependencies:
   # a comment line
   alpha: ^1.0.0 # trailing comment
   in_app_review: ^2.0.0
+  in_app_update: ^5.0.0
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +71,7 @@ def make_project(tmp_path: Path, pubspec: str = PUBSPEC) -> Path:
     packages = {
         "alpha": (MIT, "repository: https://github.com/jane/alpha\n"),
         "in_app_review": (MIT, "homepage: https://example.org/iar\n"),
+        "in_app_update": (MIT, "repository: https://example.org/iau\n"),
         "beta": (BSD2, ""),
     }
     config = [
@@ -95,6 +97,7 @@ def test_reads_direct_dependencies_with_sdk_and_dev_flags() -> None:
         ("flutter", False, True),
         ("alpha", False, False),
         ("in_app_review", False, False),
+        ("in_app_update", False, False),
         ("flutter_test", True, True),
         ("beta", True, False),
     ]
@@ -124,7 +127,9 @@ def test_generates_every_direct_dependency(tmp_path: Path) -> None:
     project = make_project(tmp_path)
     assert tpl.main([], root=project) == 0
     text = (project / tpl.OUTPUT).read_text()
-    for name in ("flutter (Flutter SDK)", "alpha", "in_app_review", "flutter_test (Flutter SDK)", "beta"):
+    for name in (
+        "flutter (Flutter SDK)", "alpha", "in_app_review", "in_app_update", "flutter_test (Flutter SDK)", "beta"
+    ):
         assert f"### {name}\n" in text
     assert "https://github.com/jane/alpha" in text
     assert "https://example.org/iar" in text  # homepage when no repository
@@ -135,7 +140,7 @@ def test_generates_every_direct_dependency(tmp_path: Path) -> None:
     assert "### BSD-2-Clause\n" in text and "### MIT\n" in text
     # Dev dependencies come after the runtime ones and do not count in the summary.
     assert text.index("### beta") > text.index("## Development Dependencies")
-    assert "The 3 direct dependencies" in text
+    assert "The 4 direct dependencies" in text
 
 
 def test_check_passes_on_a_fresh_file_and_fails_on_a_stale_one(tmp_path: Path) -> None:

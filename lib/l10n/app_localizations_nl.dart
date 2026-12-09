@@ -1520,6 +1520,20 @@ class AppLocalizationsNl extends AppLocalizations {
   String get pwaUpdateReload => 'Opnieuw laden';
 
   @override
+  String get appUpdateAvailable =>
+      'Er is een nieuwe versie van CountScore beschikbaar';
+
+  @override
+  String get appUpdateDownload => 'Bijwerken';
+
+  @override
+  String get appUpdateDownloaded =>
+      'De nieuwe versie van CountScore is gedownload';
+
+  @override
+  String get appUpdateRestart => 'Opnieuw starten';
+
+  @override
   String get thresholdIsRequired =>
       'Een drempel is vereist voor deze voorwaarde';
 

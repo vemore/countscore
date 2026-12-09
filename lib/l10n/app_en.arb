@@ -743,6 +743,14 @@
 
   "pwaUpdateReload": "Reload",
 
+  "appUpdateAvailable": "A new version of CountScore is available",
+
+  "appUpdateDownload": "Update",
+
+  "appUpdateDownloaded": "The new version of CountScore is downloaded",
+
+  "appUpdateRestart": "Restart",
+
   "thresholdIsRequired": "A threshold is required for this condition",
 
   "thresholdTooLarge": "The threshold cannot be above {max}",

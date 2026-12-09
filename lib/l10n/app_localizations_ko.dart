@@ -1500,6 +1500,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pwaUpdateReload => '새로고침';
 
   @override
+  String get appUpdateAvailable => 'CountScore의 새 버전을 사용할 수 있습니다';
+
+  @override
+  String get appUpdateDownload => '업데이트';
+
+  @override
+  String get appUpdateDownloaded => 'CountScore의 새 버전을 다운로드했습니다';
+
+  @override
+  String get appUpdateRestart => '다시 시작';
+
+  @override
   String get thresholdIsRequired => '이 조건에는 임계값이 필수입니다';
 
   @override

@@ -1465,6 +1465,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pwaUpdateReload => '重新加载';
 
   @override
+  String get appUpdateAvailable => 'CountScore 有新版本可用';
+
+  @override
+  String get appUpdateDownload => '更新';
+
+  @override
+  String get appUpdateDownloaded => 'CountScore 新版本已下载';
+
+  @override
+  String get appUpdateRestart => '重新启动';
+
+  @override
   String get thresholdIsRequired => '此条件需要设置一个阈值';
 
   @override

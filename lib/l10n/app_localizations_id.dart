@@ -1516,6 +1516,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get pwaUpdateReload => 'Muat ulang';
 
   @override
+  String get appUpdateAvailable => 'Versi baru CountScore tersedia';
+
+  @override
+  String get appUpdateDownload => 'Perbarui';
+
+  @override
+  String get appUpdateDownloaded => 'Versi baru CountScore telah diunduh';
+
+  @override
+  String get appUpdateRestart => 'Mulai ulang';
+
+  @override
   String get thresholdIsRequired => 'Ambang batas diperlukan untuk kondisi ini';
 
   @override
