@@ -655,7 +655,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      '연결된 기능에는 CountScore 서버가 필요합니다. backend/ 폴더에서 하나를 설치하고 주소를 여기에 입력하세요. 서버가 없으면 데이터가 이 기기를 떠나지 않습니다.';
+      '연결 기능에는 CountScore 서버가 필요합니다. 공개 서버를 사용하거나, 직접 호스팅하는 서버(backend/ 폴더)의 주소를 여기에 입력하세요. 서버가 없으면 어떤 데이터도 이 기기를 떠나지 않습니다.';
 
   @override
   String get backendNotConfigured => '구성된 서버 없음';
@@ -665,7 +665,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return '그룹, 동기화, AI 분석은 서버를 통해 이루어집니다. CountScore는 공개 서버를 제공합니다: $server. 동의하시면 이 기기는 공유하거나 분석을 요청한 게임(게임 및 플레이어 이름, 점수, 라운드 코멘트)과 그룹 닉네임을 이 서버로 보냅니다. 서버는 CountScore 개발자가 운영하며, AI 분석은 서버가 호출하는 AI 제공업체가 작성합니다. 아직 아무것도 전송되지 않았습니다.';
+    return '그룹, 동기화, AI 분석은 서버를 통해 이루어집니다. CountScore는 공개 서버를 제공합니다: $server. 이 서버는 CountScore 개발자가 운영하며 Cloudflare를 거쳐 연결됩니다. 동의하시면 이 기기는 공유하거나 분석을 요청한 게임(게임 및 플레이어 이름, 점수, 라운드 코멘트, 분석 시 플레이어별 최근 10게임)과 그룹 닉네임을 이 서버로 보냅니다. AI 분석은 서버가 호출하는 AI 제공업체가 작성합니다. 아직 아무것도 전송되지 않았습니다.';
   }
 
   @override

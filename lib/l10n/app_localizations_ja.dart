@@ -651,7 +651,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'オンライン機能には CountScore サーバーが必要です。backend/ フォルダーから自分で用意し、そのアドレスをここに入力してください。サーバーが未設定の場合、データが端末から送信されることはありません。';
+      '接続機能には CountScore サーバーが必要です。公開サーバーを使うか、自分でホストするサーバー（backend/ フォルダー）のアドレスをここに入力してください。サーバーがなければ、データがこの端末から出ることはありません。';
 
   @override
   String get backendNotConfigured => 'サーバーが未設定です';
@@ -661,7 +661,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'グループ、同期、AI 分析はサーバーを経由します。CountScore は公開サーバーを提供しています: $server。同意すると、この端末は共有または分析を依頼したゲーム（ゲーム名とプレイヤー名、スコア、ラウンドのコメント）とグループでのニックネームをこのサーバーに送信します。サーバーは CountScore の開発者が運営し、AI 分析はサーバーが呼び出す AI プロバイダーが作成します。まだ何も送信されていません。';
+    return 'グループ、同期、AI 分析はサーバーを経由します。CountScore は公開サーバーを提供しています: $server（CountScore の開発者が運営し、Cloudflare 経由で接続します）。同意すると、この端末は共有または分析を依頼したゲーム（ゲーム名とプレイヤー名、スコア、ラウンドのコメント、分析の場合は各プレイヤーの直近 10 ゲーム）とグループでのニックネームをこのサーバーに送信します。AI 分析はサーバーが呼び出す AI プロバイダーが作成します。まだ何も送信されていません。';
   }
 
   @override

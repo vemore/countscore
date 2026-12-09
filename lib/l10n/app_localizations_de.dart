@@ -662,7 +662,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Für die Online-Funktionen wird ein CountScore-Server benötigt. Richte einen aus dem Ordner backend/ ein und trage hier seine Adresse ein. Ohne Server verlassen keine Daten dieses Gerät.';
+      'Verbundene Funktionen benötigen einen CountScore-Server: Nutzen Sie den öffentlichen Server oder geben Sie hier die Adresse eines selbst betriebenen Servers ein (Ordner backend/). Ohne Server verlassen keine Daten dieses Gerät.';
 
   @override
   String get backendNotConfigured => 'Kein Server konfiguriert';
@@ -673,7 +673,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'Gruppen, Synchronisierung und KI-Analyse laufen über einen Server. CountScore bietet einen öffentlichen an: $server. Wenn Sie zustimmen, sendet dieses Gerät ihm die Spiele, die Sie teilen oder analysieren lassen – Spiel- und Spielernamen, Punkte, Rundenkommentare – sowie Ihren Gruppen-Spitznamen. Der Server wird vom Entwickler von CountScore betrieben; eine KI-Analyse schreibt der KI-Anbieter, den er aufruft. Bisher wurde nichts gesendet.';
+    return 'Gruppen, Synchronisierung und KI-Analyse laufen über einen Server. CountScore bietet einen öffentlichen an: $server, betrieben vom Entwickler von CountScore und über Cloudflare erreichbar. Wenn Sie zustimmen, sendet dieses Gerät ihm die Spiele, die Sie teilen oder analysieren lassen – Spiel- und Spielernamen, Punkte, Rundenkommentare und für eine Analyse die letzten 10 Spiele jedes Spielers – sowie Ihren Gruppen-Spitznamen. Eine KI-Analyse schreibt der KI-Anbieter, den der Server aufruft. Bisher wurde nichts gesendet.';
   }
 
   @override

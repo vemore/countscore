@@ -211,7 +211,8 @@ the email from their own mail app — so this is not an outbound data flow.
 - Group, weekly: `GROUP_ANALYSES_PER_WEEK` analyses per group per week (Monday 00:00 UTC),
   unset = no cap, 5 on the public instance. `groups.weekly_analyses_used` and
   `weekly_analyses_resets_at` (Alembic `0008_group_weekly_analyses`), counted after a
-  successful call on the group endpoint (both bodies), checked after the monthly budget; the
+  successful call on the group endpoint (both bodies) in the week its check allowed, checked
+  after the monthly budget under a re-read row lock (`budget._locked_group`); the
   sixth is **402** `{"code": "weekly_analysis_limit", "limit", "resets_at"}` + `Retry-After`.
   `app/services/budget.py` (`current_week`, `check_weekly_cap`, `count_weekly_analysis`),
   `tests/test_weekly_analysis_cap.py` with a fixed clock (`budget.utcnow`).

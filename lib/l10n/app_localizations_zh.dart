@@ -645,7 +645,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      '联网功能需要一台 CountScore 服务器。请从 backend/ 目录自行部署，并在此填写其地址。未配置服务器时，任何数据都不会离开本设备。';
+      '联网功能需要 CountScore 服务器：使用公共服务器，或在此输入您自己托管的服务器地址（backend/ 文件夹）。没有服务器时，任何数据都不会离开本设备。';
 
   @override
   String get backendNotConfigured => '未配置服务器';
@@ -655,7 +655,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return '群组、同步和 AI 分析需要通过服务器。CountScore 提供一个公共服务器：$server。如果您同意，本设备会将您共享或请求分析的对局（对局名称和玩家姓名、得分、每轮备注）以及您在群组中的昵称发送到该服务器。服务器由 CountScore 开发者运营；AI 分析由服务器调用的 AI 服务商撰写。目前尚未发送任何内容。';
+    return '群组、同步和 AI 分析需要通过服务器。CountScore 提供一个公共服务器：$server，由 CountScore 开发者运营，并通过 Cloudflare 访问。如果您同意，本设备会将您共享或请求分析的对局（对局名称和玩家姓名、得分、每轮备注，以及分析时每位玩家最近 10 场对局）以及您在群组中的昵称发送到该服务器。AI 分析由服务器调用的 AI 服务商撰写。目前尚未发送任何内容。';
   }
 
   @override

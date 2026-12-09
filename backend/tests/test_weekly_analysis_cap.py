@@ -8,12 +8,14 @@ test_group_analysis.py.
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
 
 from app.config import get_settings
+from app.models import Group
 from app.models.group import next_week_start
 from app.services import budget
 from app.services.llm import LLMRateLimitedError, LLMResult
@@ -159,3 +161,86 @@ def test_a_cap_below_one_is_refused_at_startup(monkeypatch):
     finally:
         monkeypatch.delenv("GROUP_ANALYSES_PER_WEEK")
         get_settings.cache_clear()
+
+
+async def _group_row(session_factory, **values) -> uuid.UUID:
+    group = Group(name="g", **values)
+    async with session_factory() as s:
+        s.add(group)
+        await s.commit()
+    return group.id
+
+
+async def test_the_weekly_check_rereads_a_group_the_session_already_holds(session_factory, clock):
+    """``require_device`` loads the group into the request's session first. The locked read
+    must replace that copy, or two concurrent analyses at 4 both pass and both write 5."""
+    group_id = await _group_row(
+        session_factory, weekly_analyses_used=4, weekly_analyses_resets_at=_NEXT_MONDAY
+    )
+    async with session_factory() as request:
+        cached = await request.get(Group, group_id)  # what require_device leaves behind
+        assert cached is not None and cached.weekly_analyses_used == 4
+        async with session_factory() as other:  # the concurrent analysis, committed first
+            row = await other.get(Group, group_id)
+            assert row is not None
+            row.weekly_analyses_used = 5
+            await other.commit()
+
+        decision = await budget.check_weekly_cap(request, group_id, 5)
+
+    assert decision.used == 5
+    assert not decision.allowed
+
+
+async def test_the_monthly_check_rereads_a_group_the_session_already_holds(session_factory, clock):
+    group_id = await _group_row(
+        session_factory,
+        monthly_budget_cents=100,
+        current_month_used_cents=10,
+        budget_resets_at=datetime(2027, 1, 1, tzinfo=UTC),
+    )
+    async with session_factory() as request:
+        cached = await request.get(Group, group_id)
+        assert cached is not None and cached.current_month_used_cents == 10
+        async with session_factory() as other:
+            row = await other.get(Group, group_id)
+            assert row is not None
+            row.current_month_used_cents = 100
+            await other.commit()
+
+        decision = await budget.check_budget(request, group_id)
+
+    assert decision.used_cents == 100
+    assert not decision.allowed
+
+
+async def test_an_analysis_that_crosses_monday_counts_in_the_week_it_was_checked_in(
+    client, session_factory, provider, clock, weekly_cap
+):
+    weekly_cap("5")
+    group_id, headers = await _group(client)
+    game_id = await _shared_game(session_factory, group_id)
+
+    # Checked on Sunday night, answered after midnight.
+    clock.now = datetime(2026, 12, 13, 23, 59, 59, tzinfo=UTC)
+
+    async def _slow(*_args):
+        clock.now = datetime(2026, 12, 14, 0, 0, 1, tzinfo=UTC)
+        return LLMResult(content="## Verdict", model="m", tokens_in=2_000, tokens_out=800)
+
+    provider.generate.side_effect = _slow
+    assert (await _analyse(client, game_id, headers)).status_code == 201
+    provider.generate.side_effect = None
+
+    async with session_factory() as s:
+        group = await s.get(Group, uuid.UUID(group_id))
+        assert group is not None
+        assert group.weekly_analyses_used == 1
+        assert group.weekly_analyses_resets_at is not None
+        assert group.weekly_analyses_resets_at.replace(tzinfo=UTC) == _NEXT_MONDAY
+
+    # The new week is whole: five more, then the refusal.
+    for n in range(5):
+        r = await _analyse(client, game_id, headers)
+        assert r.status_code == 201, f"analysis {n + 1} of the new week: {r.text}"
+    assert (await _analyse(client, game_id, headers)).status_code == 402

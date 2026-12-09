@@ -228,6 +228,8 @@ void main() {
     expect(find.textContaining('countscore.vemore.fr.eu.org'), findsOneWidget);
     expect(seen, isEmpty);
 
+    await tester.ensureVisible(find.byKey(const Key('server_consent_decline')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('server_consent_decline')));
     await tester.pumpAndSettle();
 
@@ -253,6 +255,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('analysis_generate')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('server_consent_accept')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('server_consent_accept')));
     await tester.pumpAndSettle();
 
@@ -265,10 +269,16 @@ void main() {
 
   testWidgets('a server turned off is not replaced by the default',
       (tester) async {
-    // Stored empty: BackendProvider.load() reads it as nothing configured and
-    // nothing offered.
+    // Stored empty: the user turned the server off. What load() makes of that
+    // is what the app starts with.
+    SharedPreferences.setMockInitialValues({'backendUrl': ''});
+    final start = (await tester.runAsync(BackendProvider.load))!;
+    expect(start.url, isNull);
+    expect(start.offersDefault, isFalse);
     await tester.pumpWidget(_wrap(
       GameAnalysisScreen(repository: _FakeAnalysisRepository()),
+      backendUrl: start.url,
+      offersDefault: start.offersDefault,
       gameProvider: _GameProviderWithCurrentGame(),
     ));
     await tester.pumpAndSettle();

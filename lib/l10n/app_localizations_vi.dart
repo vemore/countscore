@@ -663,7 +663,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Các tính năng kết nối cần máy chủ CountScore. Cài đặt một máy chủ từ thư mục backend/ và nhập địa chỉ của nó tại đây. Không có máy chủ, không có dữ liệu nào rời khỏi thiết bị này.';
+      'Các tính năng kết nối cần một máy chủ CountScore: dùng máy chủ công khai, hoặc nhập vào đây địa chỉ máy chủ do bạn tự lưu trữ (thư mục backend/). Không có máy chủ, không dữ liệu nào rời khỏi thiết bị này.';
 
   @override
   String get backendNotConfigured => 'Chưa cấu hình máy chủ';
@@ -673,7 +673,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'Nhóm, đồng bộ và phân tích AI hoạt động qua một máy chủ. CountScore cung cấp một máy chủ công khai: $server. Nếu bạn đồng ý, thiết bị này sẽ gửi đến đó các ván chơi bạn chia sẻ hoặc yêu cầu phân tích — tên ván chơi và người chơi, điểm số, ghi chú từng vòng — cùng biệt danh nhóm của bạn. Máy chủ do nhà phát triển CountScore vận hành; bài phân tích AI do nhà cung cấp AI mà máy chủ gọi đến viết. Chưa có gì được gửi đi.';
+    return 'Nhóm, đồng bộ và phân tích AI hoạt động qua một máy chủ. CountScore cung cấp một máy chủ công khai: $server, do nhà phát triển CountScore vận hành và truy cập qua Cloudflare. Nếu bạn đồng ý, thiết bị này sẽ gửi đến đó các ván chơi bạn chia sẻ hoặc yêu cầu phân tích — tên ván chơi và người chơi, điểm số, ghi chú từng vòng, và với một bài phân tích là 10 ván gần nhất của mỗi người chơi — cùng biệt danh nhóm của bạn. Bài phân tích AI do nhà cung cấp AI mà máy chủ gọi đến viết. Chưa có gì được gửi đi.';
   }
 
   @override

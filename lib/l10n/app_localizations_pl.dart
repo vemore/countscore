@@ -665,7 +665,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Funkcje połączone wymagają serwera CountScore. Zainstaluj jeden z folderu backend/ i wpisz jego adres tutaj. Bez serwera żadne dane nie opuszczają tego urządzenia.';
+      'Funkcje online wymagają serwera CountScore: użyj serwera publicznego lub wpisz tutaj adres własnego serwera (folder backend/). Bez serwera żadne dane nie opuszczają tego urządzenia.';
 
   @override
   String get backendNotConfigured => 'Serwer nie skonfigurowany';
@@ -675,7 +675,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'Grupy, synchronizacja i analiza AI działają przez serwer. CountScore oferuje publiczny: $server. Jeśli się zgodzisz, to urządzenie wyśle mu gry, które udostępniasz lub zlecasz do analizy — nazwy gier i graczy, wyniki, komentarze do rund — oraz Twój pseudonim w grupie. Serwer prowadzi twórca CountScore; analizę AI pisze dostawca AI, z którego korzysta. Nic jeszcze nie zostało wysłane.';
+    return 'Grupy, synchronizacja i analiza AI działają przez serwer. CountScore oferuje publiczny: $server, prowadzony przez twórcę CountScore i dostępny przez Cloudflare. Jeśli się zgodzisz, to urządzenie wyśle mu gry, które udostępniasz lub zlecasz do analizy — nazwy gier i graczy, wyniki, komentarze do rund oraz, przy analizie, 10 ostatnich gier każdego gracza — oraz Twój pseudonim w grupie. Analizę AI pisze dostawca AI, z którego korzysta serwer. Nic jeszcze nie zostało wysłane.';
   }
 
   @override

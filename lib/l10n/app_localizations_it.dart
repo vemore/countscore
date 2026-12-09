@@ -664,7 +664,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Le funzioni connesse hanno bisogno di un server CountScore. Installa uno dalla cartella backend/ e inserisci il suo indirizzo qui. Senza un server, nessun dato lascia questo dispositivo.';
+      'Le funzioni connesse richiedono un server CountScore: usa il server pubblico oppure inserisci qui l\'indirizzo di uno che gestisci tu (cartella backend/). Senza server, nessun dato lascia questo dispositivo.';
 
   @override
   String get backendNotConfigured => 'Nessun server configurato';
@@ -674,7 +674,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'Gruppi, sincronizzazione e analisi IA passano da un server. CountScore ne offre uno pubblico: $server. Se accetti, questo dispositivo gli invia le partite che condividi o fai analizzare — nomi di partita e giocatori, punteggi, commenti dei turni — e il tuo soprannome nel gruppo. Il server è gestito dallo sviluppatore di CountScore; un\'analisi IA è scritta dal fornitore di IA che chiama. Finora non è stato inviato nulla.';
+    return 'Gruppi, sincronizzazione e analisi IA passano da un server. CountScore ne offre uno pubblico: $server, gestito dallo sviluppatore di CountScore e raggiunto tramite Cloudflare. Se accetti, questo dispositivo gli invia le partite che condividi o fai analizzare — nomi di partita e giocatori, punteggi, commenti dei turni e, per un\'analisi, le ultime 10 partite di ogni giocatore — e il tuo soprannome nel gruppo. Un\'analisi IA è scritta dal fornitore di IA che il server chiama. Finora non è stato inviato nulla.';
   }
 
   @override

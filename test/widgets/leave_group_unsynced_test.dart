@@ -21,10 +21,11 @@ import 'package:countscore/services/sync/sync_credentials.dart';
 import '../support/group_servers.dart' as real;
 
 class _Harness {
-  _Harness(this.group, this.db, this.backend);
+  _Harness(this.group, this.db, this.backend, this.servers);
   final GroupProvider group;
   final AppDatabase db;
   final BackendProvider backend;
+  final real.GroupServers servers;
 }
 
 Future<_Harness> _pump(WidgetTester tester) async {
@@ -74,7 +75,7 @@ Future<_Harness> _pump(WidgetTester tester) async {
     ),
   ));
   await tester.pumpAndSettle();
-  return _Harness(group, db, backend);
+  return _Harness(group, db, backend, servers);
 }
 
 Future<void> _tap(WidgetTester tester, String key) async {
@@ -132,5 +133,40 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(h.group.isJoined, isTrue);
+  });
+
+  // Switching to the public server while in groups: the groups cannot follow,
+  // and their device tokens must not reach it.
+  testWidgets('"use the public server" leaves the groups first, after asking', (tester) async {
+    final h = await _pump(tester);
+
+    Future<void> acceptConsent() async {
+      await _tap(tester, 'backend_url_use_default');
+      await tester.ensureVisible(find.byKey(const Key('server_consent_accept')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('server_consent_accept')));
+      await tester.pumpAndSettle();
+    }
+
+    await acceptConsent();
+    // The same question as Clear, naming the group that would be left.
+    expect(find.byKey(const Key('clear_server_question')), findsOneWidget);
+    expect(find.textContaining('This device will leave this group'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('clear_server_cancel')));
+    await tester.pumpAndSettle();
+    expect(h.group.isJoined, isTrue);
+    expect(h.backend.baseUrl, real.oldServer);
+
+    await acceptConsent();
+    await tester.tap(find.byKey(const Key('clear_server_confirm')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    expect(h.group.isJoined, isFalse);
+    expect(h.backend.baseUrl, BackendProvider.defaultServer);
+    final public = Uri.parse(BackendProvider.defaultServer).host;
+    expect(h.servers.seen.where((r) => r.url.host == public), isEmpty,
+        reason: 'no group token went to the public server');
   });
 }

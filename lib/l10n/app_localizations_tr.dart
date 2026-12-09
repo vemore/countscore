@@ -662,7 +662,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Bağlantılı özellikler bir CountScore sunucusu gerektirir. Backend/ klasöründen birisini kurun ve adresini buraya girin. Sunucu olmadığında, hiçbir veri bu cihazdan çıkmaz.';
+      'Bağlantılı özellikler bir CountScore sunucusu gerektirir: herkese açık sunucuyu kullanın veya kendi barındırdığınız bir sunucunun adresini buraya girin (backend/ klasörü). Sunucu olmadan hiçbir veri bu cihazdan çıkmaz.';
 
   @override
   String get backendNotConfigured => 'Sunucu yapılandırılmadı';
@@ -673,7 +673,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'Gruplar, eşitleme ve yapay zekâ analizi bir sunucu üzerinden çalışır. CountScore herkese açık bir sunucu sunar: $server. Kabul ederseniz bu cihaz, paylaştığınız veya analiz ettirdiğiniz oyunları — oyun ve oyuncu adları, skorlar, tur yorumları — ve grup takma adınızı bu sunucuya gönderir. Sunucuyu CountScore\'un geliştiricisi işletir; yapay zekâ analizini, sunucunun çağırdığı yapay zekâ sağlayıcısı yazar. Henüz hiçbir şey gönderilmedi.';
+    return 'Gruplar, eşitleme ve yapay zekâ analizi bir sunucu üzerinden çalışır. CountScore herkese açık bir sunucu sunar: $server; CountScore\'un geliştiricisi tarafından işletilir ve Cloudflare üzerinden erişilir. Kabul ederseniz bu cihaz, paylaştığınız veya analiz ettirdiğiniz oyunları — oyun ve oyuncu adları, skorlar, tur yorumları ve bir analiz için her oyuncunun son 10 oyunu — ve grup takma adınızı bu sunucuya gönderir. Yapay zekâ analizini, sunucunun çağırdığı yapay zekâ sağlayıcısı yazar. Henüz hiçbir şey gönderilmedi.';
   }
 
   @override

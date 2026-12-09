@@ -660,7 +660,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Fitur terhubung memerlukan server CountScore. Instal satu dari folder backend/ dan masukkan alamatnya di sini. Tanpa server, tidak ada data yang meninggalkan perangkat ini.';
+      'Fitur terhubung memerlukan server CountScore: gunakan server publik, atau masukkan di sini alamat server yang Anda hosting sendiri (folder backend/). Tanpa server, tidak ada data yang keluar dari perangkat ini.';
 
   @override
   String get backendNotConfigured => 'Tidak ada server yang dikonfigurasi';
@@ -670,7 +670,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'Grup, sinkronisasi, dan analisis AI berjalan melalui server. CountScore menyediakan server publik: $server. Jika Anda setuju, perangkat ini mengirimkan permainan yang Anda bagikan atau minta dianalisis — nama permainan dan pemain, skor, komentar ronde — serta nama panggilan grup Anda ke server tersebut. Server dikelola oleh pengembang CountScore; analisis AI ditulis oleh penyedia AI yang dipanggilnya. Belum ada yang dikirim.';
+    return 'Grup, sinkronisasi, dan analisis AI berjalan melalui server. CountScore menyediakan server publik: $server, dikelola oleh pengembang CountScore dan diakses melalui Cloudflare. Jika Anda setuju, perangkat ini mengirimkan permainan yang Anda bagikan atau minta dianalisis — nama permainan dan pemain, skor, komentar ronde, dan untuk analisis, 10 permainan terakhir setiap pemain — serta nama panggilan grup Anda ke server tersebut. Analisis AI ditulis oleh penyedia AI yang dipanggil server. Belum ada yang dikirim.';
   }
 
   @override

@@ -661,7 +661,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Verbonden functies vereisen een CountScore-server. Installeer er een vanuit de backend/-map en voer het adres hier in. Zonder server verlaat geen gegevens dit apparaat.';
+      'Verbonden functies hebben een CountScore-server nodig: gebruik de openbare server of voer hier het adres in van een server die je zelf host (map backend/). Zonder server verlaten geen gegevens dit apparaat.';
 
   @override
   String get backendNotConfigured => 'Geen server geconfigureerd';
@@ -672,7 +672,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'Groepen, synchronisatie en AI-analyse lopen via een server. CountScore biedt een openbare aan: $server. Als je akkoord gaat, stuurt dit apparaat de spellen die je deelt of laat analyseren — spel- en spelersnamen, scores, rondeopmerkingen — en je groepsbijnaam ernaartoe. De server wordt beheerd door de ontwikkelaar van CountScore; een AI-analyse wordt geschreven door de AI-aanbieder die hij aanroept. Er is nog niets verzonden.';
+    return 'Groepen, synchronisatie en AI-analyse lopen via een server. CountScore biedt een openbare aan: $server, beheerd door de ontwikkelaar van CountScore en bereikbaar via Cloudflare. Als je akkoord gaat, stuurt dit apparaat de spellen die je deelt of laat analyseren — spel- en spelersnamen, scores, rondeopmerkingen en, voor een analyse, de laatste 10 spellen van elke speler — en je groepsbijnaam ernaartoe. Een AI-analyse wordt geschreven door de AI-aanbieder die de server aanroept. Er is nog niets verzonden.';
   }
 
   @override

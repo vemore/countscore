@@ -660,7 +660,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Connected features need a CountScore server. Install one from the backend/ folder and enter its address here. With no server, no data ever leaves this device.';
+      'Connected features need a CountScore server: use the public one, or enter here the address of a server you host yourself (from the backend/ folder). With no server, no data ever leaves this device.';
 
   @override
   String get backendNotConfigured => 'No server configured';
@@ -670,7 +670,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String serverConsentBody(String server) {
-    return 'Groups, sync and AI analysis go through a server. CountScore offers a public one: $server. If you accept, this device sends it the games you share or have analysed — game and player names, scores, round comments — and your group nickname. The server is run by CountScore\'s developer; an AI analysis is written by the AI provider it calls. Nothing has been sent yet.';
+    return 'Groups, sync and AI analysis go through a server. CountScore offers a public one: $server, run by CountScore\'s developer and reached through Cloudflare. If you accept, this device sends it the games you share or have analysed — game and player names, scores, round comments, and for an analysis up to 10 earlier games of each player — and your group nickname. An AI analysis is written by the AI provider the server calls. Nothing has been sent yet.';
   }
 
   @override

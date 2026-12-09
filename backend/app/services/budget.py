@@ -34,6 +34,17 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+async def _locked_group(session: AsyncSession, group_id: uuid.UUID) -> Group | None:
+    """The group row, locked and **re-read**.
+
+    ``require_device`` has already loaded the group into the request's session, and a plain
+    ``session.get`` hands that cached copy back: it would send ``FOR UPDATE`` yet decide on
+    the counters as they were before the lock — two concurrent analyses at 4 of 5 would both
+    pass and both write 5. ``populate_existing`` replaces the copy with the locked row.
+    """
+    return await session.get(Group, group_id, with_for_update=True, populate_existing=True)
+
+
 def _aware(value: datetime) -> datetime:
     # SQLite hands back naive datetimes; they are stored as UTC.
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value
@@ -63,7 +74,7 @@ def current_period(group: Group, now: datetime) -> tuple[int, datetime]:
 
 async def check_budget(session: AsyncSession, group_id: uuid.UUID) -> BudgetDecision:
     """Returns whether a comment generation is within budget. Caller must hold a tx."""
-    group = await session.get(Group, group_id, with_for_update=True)
+    group = await _locked_group(session, group_id)
     if group is None:
         return BudgetDecision(allowed=False)
 
@@ -88,7 +99,7 @@ async def check_budget(session: AsyncSession, group_id: uuid.UUID) -> BudgetDeci
 
 async def charge_budget(session: AsyncSession, group_id: uuid.UUID, actual_cost_cents: int) -> None:
     """Increments the group's used_cents by the actual cost. Caller holds the tx."""
-    group = await session.get(Group, group_id, with_for_update=True)
+    group = await _locked_group(session, group_id)
     if group is None:  # pragma: no cover — defensive
         return
     group.current_month_used_cents += actual_cost_cents
@@ -120,20 +131,19 @@ async def check_weekly_cap(
 ) -> WeeklyDecision:
     """Whether the group may have one more analysis this week. Caller holds the tx.
 
-    ``limit`` None is no cap. The roll-over is persisted under the group lock, as in
-    ``check_budget``; the count itself moves only in ``count_weekly_analysis``, after the
-    LLM answered, so a failed call costs the group nothing.
+    ``limit`` None is no cap, but the week is still worked out: the count is kept either way,
+    so that a cap set mid-week starts from the truth. The roll-over is persisted under the
+    group lock, as in ``check_budget``; the count itself moves only in
+    ``count_weekly_analysis``, after the LLM answered, so a failed call costs nothing.
     """
-    group = await session.get(Group, group_id, with_for_update=True)
+    group = await _locked_group(session, group_id)
     if group is None:
         return WeeklyDecision(allowed=False)
-    if limit is None:
-        return WeeklyDecision(allowed=True)
     now = utcnow()
     used, resets_at = current_week(group, now)
     group.weekly_analyses_used, group.weekly_analyses_resets_at = used, resets_at
     return WeeklyDecision(
-        allowed=used < limit,
+        allowed=limit is None or used < limit,
         used=used,
         limit=limit,
         resets_at=resets_at,
@@ -141,10 +151,21 @@ async def check_weekly_cap(
     )
 
 
-async def count_weekly_analysis(session: AsyncSession, group_id: uuid.UUID) -> None:
-    """Counts one generated analysis in the group's week. Caller holds the tx."""
-    group = await session.get(Group, group_id, with_for_update=True)
-    if group is None:  # pragma: no cover — defensive
+async def count_weekly_analysis(
+    session: AsyncSession, group_id: uuid.UUID, week_resets_at: datetime | None
+) -> None:
+    """Counts one generated analysis in the week ``check_weekly_cap`` allowed it in.
+
+    ``week_resets_at`` is that check's ``resets_at``, not a week worked out again now: an
+    analysis checked on Sunday night and answered after midnight belongs to the week that
+    allowed it, so the new week starts whole. Caller holds the tx.
+    """
+    group = await _locked_group(session, group_id)
+    if group is None or week_resets_at is None:  # pragma: no cover — defensive
         return
-    group.weekly_analyses_used, group.weekly_analyses_resets_at = current_week(group, utcnow())
+    stored = group.weekly_analyses_resets_at
+    if stored is not None and _aware(stored) > week_resets_at:
+        return  # a later week is already being counted; this one is over
+    if stored is None or _aware(stored) != week_resets_at:
+        group.weekly_analyses_used, group.weekly_analyses_resets_at = 0, week_resets_at
     group.weekly_analyses_used += 1

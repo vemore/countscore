@@ -1097,9 +1097,9 @@
   "@backendUrlHint": {
     "description": "Placeholder text inside the backend URL field"
   },
-  "backendUrlDescription": "Les fonctions connectées nécessitent un serveur CountScore. Installez-en un depuis le dossier backend/ et indiquez son adresse ici. Sans serveur, aucune donnée ne quitte cet appareil.",
+  "backendUrlDescription": "Les fonctions connectées nécessitent un serveur CountScore : utilisez le serveur public, ou saisissez ici l'adresse d'un serveur que vous hébergez (dossier backend/). Sans serveur, aucune donnée ne quitte cet appareil.",
   "@backendUrlDescription": {
-    "description": "Explains that connected features need a self-hosted server"
+    "description": "Settings → Server: connected features need a server, the public one (button below) or one the user hosts from backend/"
   },
   "backendNotConfigured": "Aucun serveur configuré",
   "@backendNotConfigured": {
@@ -1109,9 +1109,9 @@
   "@serverConsentTitle": {
     "description": "Title of the consent screen shown before the app first talks to CountScore's public default server"
   },
-  "serverConsentBody": "Les groupes, la synchronisation et l'analyse IA passent par un serveur. CountScore en propose un, public : {server}. Si vous acceptez, cet appareil lui envoie les parties que vous partagez ou faites analyser — noms de partie et de joueurs, scores, commentaires de manche — et votre pseudo de groupe. Le serveur est géré par le développeur de CountScore ; une analyse IA est rédigée par le fournisseur d'IA qu'il appelle. Rien n'a encore été envoyé.",
+  "serverConsentBody": "Les groupes, la synchronisation et l'analyse IA passent par un serveur. CountScore en propose un, public : {server}, géré par le développeur de CountScore et joint via Cloudflare. Si vous acceptez, cet appareil lui envoie les parties que vous partagez ou faites analyser — noms de partie et de joueurs, scores, commentaires de manche, et pour une analyse jusqu'à 10 parties précédentes de chaque joueur — et votre pseudo de groupe. Une analyse IA est rédigée par le fournisseur d'IA qu'il appelle. Rien n'a encore été envoyé.",
   "@serverConsentBody": {
-    "description": "Consent screen: what the public default server is, who runs it, what this device sends it and that nothing has been sent yet. {server} is the server's address",
+    "description": "Consent screen: what the public default server is, who runs it (behind Cloudflare), what this device sends it — including up to 10 earlier games per player for an analysis — and that nothing has been sent yet. {server} is the server's address",
     "placeholders": {
       "server": {
         "type": "String",

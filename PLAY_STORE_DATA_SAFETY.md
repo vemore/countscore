@@ -314,8 +314,9 @@ queries the manifest.
 4. **Shared games** — deleting a shared game deletes it on every device of its group and marks
    it deleted on the server; leaving a group revokes the device in that group, and the other
    groups it is in are unaffected. Removing the stored data
-   from the server is done by its operator (the user, for a self-hosted server): deleting the
-   group row cascades to everything it holds.
+   from the server is done by its operator: the user, for a self-hosted server; the developer,
+   for the public server, on request by email (`privacy_policy.md`, *The public server*).
+   Deleting the group row cascades to everything it holds.
 5. **Analysis** — for an unshared game, nothing to delete server-side: that endpoint stores no
    game data. A shared game's analyses are kept with the group, and go with it as in 4.
 
@@ -557,14 +558,16 @@ CountScore is a score-tracking application that:
 - Uses no analytics, advertising or tracking services
 - Collects no hardware or advertising identifier and requires no account. A user who
   joins a group receives a random per-installation identifier and access token, issued
-  by the server that user configured, used only to authenticate that group's sync
+  by the server that user chose, used only to authenticate that group's sync
 - Allows users to delete their data at any time
 - Is open-source software (MIT License)
 
-Two optional features use a server the user hosts and configures. One, at the user's
-explicit request, sends a single game's player names, scores and round comments over an
-encrypted connection to that server and on to a large language model provider, solely
-to produce a written analysis; that data is not stored on the server. The other, group
+Two optional features use a server the user chooses: one the user hosts, or the
+developer's public server, used only after the user accepts a screen that names it.
+One, at the user's explicit request, sends a single game's player names, scores, round
+comments and up to 10 earlier games per player over an encrypted connection to that
+server and on to a large language model provider, solely to produce a written analysis;
+that data is not stored on the server. The other, group
 sharing, stores the games the user chooses to share on that server and synchronises
 them to the group's other devices. Neither is linked to any identity or used for
 tracking or advertising.

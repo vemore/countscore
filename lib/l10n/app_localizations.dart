@@ -1279,10 +1279,10 @@ abstract class AppLocalizations {
   /// **'https://countscore.example.com'**
   String get backendUrlHint;
 
-  /// Explains that connected features need a self-hosted server
+  /// Settings → Server: connected features need a server, the public one (button below) or one the user hosts from backend/
   ///
   /// In fr, this message translates to:
-  /// **'Les fonctions connectées nécessitent un serveur CountScore. Installez-en un depuis le dossier backend/ et indiquez son adresse ici. Sans serveur, aucune donnée ne quitte cet appareil.'**
+  /// **'Les fonctions connectées nécessitent un serveur CountScore : utilisez le serveur public, ou saisissez ici l\'adresse d\'un serveur que vous hébergez (dossier backend/). Sans serveur, aucune donnée ne quitte cet appareil.'**
   String get backendUrlDescription;
 
   /// Shown under the field when no backend URL is set
@@ -1297,10 +1297,10 @@ abstract class AppLocalizations {
   /// **'Utiliser le serveur public de CountScore ?'**
   String get serverConsentTitle;
 
-  /// Consent screen: what the public default server is, who runs it, what this device sends it and that nothing has been sent yet. {server} is the server's address
+  /// Consent screen: what the public default server is, who runs it (behind Cloudflare), what this device sends it — including up to 10 earlier games per player for an analysis — and that nothing has been sent yet. {server} is the server's address
   ///
   /// In fr, this message translates to:
-  /// **'Les groupes, la synchronisation et l\'analyse IA passent par un serveur. CountScore en propose un, public : {server}. Si vous acceptez, cet appareil lui envoie les parties que vous partagez ou faites analyser — noms de partie et de joueurs, scores, commentaires de manche — et votre pseudo de groupe. Le serveur est géré par le développeur de CountScore ; une analyse IA est rédigée par le fournisseur d\'IA qu\'il appelle. Rien n\'a encore été envoyé.'**
+  /// **'Les groupes, la synchronisation et l\'analyse IA passent par un serveur. CountScore en propose un, public : {server}, géré par le développeur de CountScore et joint via Cloudflare. Si vous acceptez, cet appareil lui envoie les parties que vous partagez ou faites analyser — noms de partie et de joueurs, scores, commentaires de manche, et pour une analyse jusqu\'à 10 parties précédentes de chaque joueur — et votre pseudo de groupe. Une analyse IA est rédigée par le fournisseur d\'IA qu\'il appelle. Rien n\'a encore été envoyé.'**
   String serverConsentBody(String server);
 
   /// Consent screen: the public server is free with a weekly analysis limit per group, and can be replaced or turned off in Settings

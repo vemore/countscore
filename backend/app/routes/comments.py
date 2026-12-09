@@ -43,6 +43,7 @@ from app.schemas.comments import (
 from app.services.analysis import build_analysis_prompt, persona_for_group_style
 from app.services.anthropic_client import calculate_cost_cents, get_anthropic_client
 from app.services.budget import (
+    WeeklyDecision,
     charge_budget,
     check_budget,
     check_weekly_cap,
@@ -293,7 +294,7 @@ async def generate_comment(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Anthropic API not configured")
 
     # 1-3. Rate limit (per device), then budget and weekly cap (per group)
-    await _check_rate_and_budget(session, response, auth)
+    weekly = await _check_rate_and_budget(session, response, auth)
 
     # 3. Load data
     game = await _load_game_for_prompt(session, game_id, auth.group.id)
@@ -332,7 +333,7 @@ async def generate_comment(
     )
     session.add(comment)
     await charge_budget(session, auth.group.id, result.cost_cents)
-    await count_weekly_analysis(session, auth.group.id)
+    await count_weekly_analysis(session, auth.group.id, weekly.resets_at)
     await session.commit()
     await session.refresh(comment)
 
@@ -357,7 +358,7 @@ def _comment_payload(c: Comment) -> CommentPayload:
 
 async def _check_rate_and_budget(
     session: AsyncSession, response: Response, auth: AuthContext
-) -> None:
+) -> WeeklyDecision:
     """Per-device rate limit (429), the group's monthly budget (409), its weekly cap (402)."""
     rl = await check_and_increment(session, auth.device.id)
     if not rl.allowed:
@@ -390,6 +391,7 @@ async def _check_rate_and_budget(
             },
             headers={"Retry-After": str(weekly.retry_after_seconds)},
         )
+    return weekly
 
 
 def _analysis_scores_hash(payload: GameAnalysisPayload) -> str:
@@ -424,7 +426,7 @@ async def _generate_group_analysis(
             "LLM provider not configured (API credentials missing)",
         )
 
-    await _check_rate_and_budget(session, response, auth)
+    weekly = await _check_rate_and_budget(session, response, auth)
 
     game = await session.get(Game, game_id)
     if game is None or game.group_id != auth.group.id or game.deleted_at is not None:
@@ -475,7 +477,7 @@ async def _generate_group_analysis(
     )
     session.add(comment)
     await charge_budget(session, auth.group.id, cost_cents)
-    await count_weekly_analysis(session, auth.group.id)
+    await count_weekly_analysis(session, auth.group.id, weekly.resets_at)
     await session.commit()
     await session.refresh(comment)
     return _comment_payload(comment)
