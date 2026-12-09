@@ -2,8 +2,9 @@
 
 **Status:** partly done (2026-12-09) — the code landed in #305 (feat/android-in-app-update). On
 an Android build installed from Play, `AppUpdateListener` (`lib/widgets/app_update_listener.dart`)
-offers Play's flexible update in the PWA's snackbar plus a close icon: *Update*, then *Restart*
-(`completeUpdate`). Closing *Update*, or declining or cancelling the download, snoozes it for
+offers Play's flexible update in a `MaterialBanner` (the user's choice, 2026-12-09, over the
+PWA's snackbar, which held back the app's other snackbars): *Update*, then *Restart*
+(`completeUpdate`), each with *Close*. Closing *Update*, or declining or cancelling the download, snoozes it for
 three days; a downloaded update is offered again at every start. Web, debug and non-Play
 installs never ask Play (`lib/services/app_update.dart`, `in_app_update` 5.0.0,
 `.llmwiki/AppUpdates.md`). The unit and widget tests cover acceptance criteria 1 and 2, and a
@@ -26,5 +27,5 @@ previous build and follow the prompt through (`flutter-device-test`). Also check
 
 **Acceptance:**
 - A device pass from Play internal testing, with an older build installed, shows the *Update*
-  snackbar, downloads in the background, and *Restart* reopens the app on the new version.
+  banner, downloads in the background, and *Restart* reopens the app on the new version.
 - After the download, closing *Restart* and relaunching the app offers *Restart* again.

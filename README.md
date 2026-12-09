@@ -114,9 +114,9 @@ at your own server in Settings → Server if you want the connected features.
   version, never twice in a session, and nothing in the app is gated on whether or how you
   rate. The About screen also links to the Play listing. No data is sent by the app either
   way: the sheet belongs to the Play Store.
-- **Updates**: when Google Play has a newer version, the Android app says so in a message at
-  the bottom of the screen — *Update* downloads it in the background while you keep playing,
-  then *Restart* installs it. Close the *Update* message, or decline the download, and it
+- **Updates**: when Google Play has a newer version, the Android app says so in a banner at
+  the top of the screen — *Update* downloads it in the background while you keep playing,
+  then *Restart* installs it. Close the *Update* banner, or decline the download, and it
   stays away for three days; a downloaded version is offered again at each start until you
   restart. Nothing is ever forced, and an install not from Play is never asked. The PWA
   offers a *Reload* once a new build is deployed.

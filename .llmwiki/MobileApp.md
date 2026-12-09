@@ -322,9 +322,9 @@ Seventeen components shared out of the screens:
   build waiting, a snackbar that stays until acted on (`pwaUpdateReady`, action
   `pwaUpdateReload`) and applies it. Does nothing off the web ([[Web]], "Offline and updates").
 - `app_update_listener.dart` — `AppUpdateListener`, inside `PwaUpdateListener` in the same
-  builder: on an Android build installed from Play, the in-app update prompt (Play's flexible
-  flow — *Update*, then *Restart*; closing *Update* snoozes it for three days, *Restart*
-  comes back at every start) ([[AppUpdates]]).
+  builder: on an Android build installed from Play, the in-app update prompt, a
+  `MaterialBanner` (Play's flexible flow — *Update*, then *Restart*; closing *Update* snoozes
+  it for three days, *Restart* comes back at every start) ([[AppUpdates]]).
 
 ### Services — `lib/services/`
 

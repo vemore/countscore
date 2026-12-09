@@ -13,7 +13,7 @@
 | | Where a new version comes from | What the app shows | Code |
 |---|---|---|---|
 | PWA | a deploy; the service worker installs it beside the running build | a snackbar *Reload* that stays until acted on | `lib/widgets/pwa_update_listener.dart` ([[Web]]) |
-| Android | Google Play | a snackbar *Update*, then *Restart*, each with a close icon | `lib/widgets/app_update_listener.dart`, `lib/services/app_update.dart` |
+| Android | Google Play | a `MaterialBanner` *Update*, then *Restart*, each with *Close* | `lib/widgets/app_update_listener.dart`, `lib/services/app_update.dart` |
 
 Both listeners are wrapped around every screen by `MaterialApp.builder` in `lib/main.dart`
 (`PwaUpdateListener` outside, `AppUpdateListener` inside) and use the app's one
@@ -44,8 +44,13 @@ one.
    UTC instant); before it, none. Play is asked even while snoozed, because a finished
    download is never snoozed (below).
 
-**What it shows.** A persistent `SnackBar` with `showCloseIcon: true` — the PWA's snackbar plus
-a close icon:
+**What it shows.** A `MaterialBanner` at the top of the screen, through the app's
+`scaffoldMessengerKey` (`showMaterialBanner`), with two actions: *Close*
+(`MaterialLocalizations.closeButtonLabel`, so no ARB key of its own) and the one below. A
+banner does not time out, and it has its own queue: the app's snackbars still show while it is
+up. `showMaterialBanner` asserts that a `Scaffold` is mounted, so `AppUpdateListener` first
+looks for one under the messenger and, until there is one, re-tries after each frame
+(`_hasScaffold`); every screen of the app has one, so in practice it shows at once.
 
 - *available* — "A new version of CountScore is available", action *Update* (ARB
   `appUpdateAvailable`, `appUpdateDownload`). *Update* calls `startFlexibleUpdate`: Play
@@ -64,16 +69,11 @@ a close icon:
   check, no foreground activity) — on success the app is replaced — so the call is started,
   never awaited, and an error is ignored.
 
-**Snooze.** Closing the *Update* snackbar — its close icon (`SnackBarClosedReason.dismiss`) or
-a swipe (`swipe`) — or a download that ends without completing (declined in Play's sheet,
-cancelled, failed) writes `appUpdateSnoozedUntil` = now (in UTC) +
+**Snooze.** *Close* on the *Update* banner, or a download that ends without completing
+(declined in Play's sheet, cancelled, failed), writes `appUpdateSnoozedUntil` = now (in UTC) +
 `AppUpdatePrompt.snoozePeriod` (**3 days**). Closing *Restart* hides it for this run only, as
 Google recommends prompting for a downloaded update until it is installed. Acting on a
-snackbar (reason `action`) does not snooze.
-
-**A known cost of a persistent snackbar.** `ScaffoldMessenger` shows one snackbar at a time, so
-an app snackbar raised while the prompt is up waits behind it until the prompt is acted on or
-closed — the same trade the PWA prompt made; the close icon is the way out.
+banner's other action does not snooze.
 
 ### Data and permissions
 
@@ -126,6 +126,9 @@ and an older version installed; it is a `release-android` internal-testing pass
   a Play round trip on sideloaded builds.
 - **A snackbar, not a `MaterialBanner` (2026-12-09).** The entry asked for the PWA's visual
   "if it fits"; it does, with `showCloseIcon` added for the dismissal the entry requires.
+  > **Reversed by the user (2026-12-09)** — a `MaterialBanner` instead, because a persistent
+  > snackbar queues every other snackbar of the app behind it, on every launch the prompt
+  > shows. Same actions and snooze rules; *Close* replaces the close icon and the swipe.
 - **No conditional import (2026-12-09).** Unlike `pwa_update.dart`, the plugin's Dart side is
   a plain method channel that compiles on the web; `supported` keeps it from being called
   there. `scripts/build_web.sh` and `scripts/check_web_build.sh` passed with it in the tree.
