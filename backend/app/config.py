@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from functools import lru_cache
 
@@ -92,6 +93,11 @@ class Settings(BaseSettings):
     # (dev, tests): no header is believed. See app/services/trusted_proxy.py.
     trusted_proxy_ips: str = ""
 
+    # Cloudflare's published edge ranges (https://www.cloudflare.com/ips/), CSV of CIDRs.
+    # When the trusted proxy's X-Real-IP is in one, the client is CF-Connecting-IP. Empty:
+    # that header is never read. Only for a host proxied by Cloudflare.
+    cloudflare_ip_ranges: str = ""
+
     # Send Strict-Transport-Security. Off by default: local development is plain http
     # and an HSTS header there pins the browser to https for a year.
     hsts_enabled: bool = False
@@ -121,6 +127,14 @@ class Settings(BaseSettings):
             )
         return v
 
+    @field_validator("cloudflare_ip_ranges")
+    @classmethod
+    def _check_cloudflare_ip_ranges(cls, v: str) -> str:
+        for r in v.split(","):
+            if r.strip():
+                ipaddress.ip_network(r.strip(), strict=False)  # ValueError names the bad one
+        return v
+
     @field_validator("max_budget_cents", mode="before")
     @classmethod
     def _empty_budget_ceiling_is_unset(cls, v: object) -> object:
@@ -141,6 +155,10 @@ class Settings(BaseSettings):
     @property
     def trusted_proxy_ips_list(self) -> list[str]:
         return [ip.strip() for ip in self.trusted_proxy_ips.split(",") if ip.strip()]
+
+    @property
+    def cloudflare_ip_ranges_list(self) -> list[str]:
+        return [r.strip() for r in self.cloudflare_ip_ranges.split(",") if r.strip()]
 
     @property
     def cors_origins_list(self) -> list[str]:
