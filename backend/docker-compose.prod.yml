@@ -66,6 +66,9 @@ services:
       # (pinned below); it overwrites X-Real-IP with the address it accepted, so the client
       # cannot choose its rate-limit bucket (app/services/trusted_proxy.py).
       TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-172.28.87.1}
+      # Cloudflare's edge ranges, for a host proxied by Cloudflare: the client is then
+      # CF-Connecting-IP. Empty = never read. app/services/trusted_proxy.py.
+      CLOUDFLARE_IP_RANGES: ${CLOUDFLARE_IP_RANGES:-}
       # Sub-path the PWA is served under, e.g. /countscore. Empty = no PWA. Read by
       # scripts/deploy_web.sh too, so the build's --base-href cannot disagree with it.
       PWA_BASE_PATH: ${PWA_BASE_PATH:-}

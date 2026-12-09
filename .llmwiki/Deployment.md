@@ -2,7 +2,7 @@
 
 > Scope: production topology and environment. For the procedure, use the `backend-deploy` skill.
 > Related: [[Backend]] · [[Security]] · [[Web]] · [[LlmProviders]]
-> Updated: 2026-11-25
+> Updated: 2026-12-09
 
 ## Facts
 
@@ -91,6 +91,17 @@ The portal config (`/usr/local/etc/nginx/conf.d-available/<uuid>.w3conf` on the 
 therefore arrives exactly as the client wrote it. So the app believes `X-Real-IP` from the
 gateway only (`app/services/trusted_proxy.py`), and uvicorn runs with `--no-proxy-headers` so
 it never reads `X-Forwarded-For` at all.
+
+**Several hostnames, one behind Cloudflare.** The backend can answer on more than one
+hostname: each is its own Web Station portal to the same `127.0.0.1:8087`, and each origin
+the PWA is loaded from goes in `CORS_ORIGINS`. A hostname proxied by Cloudflare (orange
+cloud) hides the NAS address, takes a Cloudflare Origin CA certificate on its portal and
+*Full (strict)* on the zone; Web Station then sees a Cloudflare edge as `$remote_addr`, so
+`X-Real-IP` is the edge. `CLOUDFLARE_IP_RANGES` (the CIDRs of
+https://www.cloudflare.com/ips/, both families) makes the app read `CF-Connecting-IP` for
+exactly those peers (`app/services/trusted_proxy.py`); left empty, every visitor through
+Cloudflare shares the few edges' buckets. A hostname resolving straight to the NAS still
+publishes its address, whatever the other one does.
 
 The first deploy after the subnet was pinned needed `docker compose down && docker compose up
 -d` on the NAS (Compose will not change an existing network's IPAM). Verify from outside,
@@ -397,3 +408,9 @@ whose users run it lists `https://<owner>.github.io` in `CORS_ORIGINS` and serve
   `app/config.py` never reaches production. Every provider default therefore exists twice and
   the two must move together — that duplication is what made the 2026-09-09 fix a five-file
   change rather than a one-line one.
+- **Cloudflare's edges are trusted by configuration, not hard-coded (2026-12-09).** A second,
+  Cloudflare-proxied hostname was added to hide the NAS address. Cloudflare's ranges change
+  rarely but do change, so they live in the operator's `.env` (`CLOUDFLARE_IP_RANGES`) rather
+  than in the image every self-hoster runs; empty keeps the header unread. `CF-Connecting-IP`
+  is believed only when Web Station's own `X-Real-IP` is an edge, so a direct caller cannot
+  pick its bucket by writing that header.

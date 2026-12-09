@@ -212,11 +212,80 @@ def test_create_app_runs_the_trusted_proxy_middleware_first(monkeypatch):
     from app.services.trusted_proxy import TrustedProxyMiddleware
 
     monkeypatch.setattr(get_settings(), "trusted_proxy_ips", f" {GATEWAY} , 10.0.0.1")
+    monkeypatch.setattr(get_settings(), "cloudflare_ip_ranges", " 173.245.48.0/20 ,")
     app = create_app()
 
     first = app.user_middleware[0]
     assert first.cls is TrustedProxyMiddleware
-    assert first.kwargs == {"trusted_ips": [GATEWAY, "10.0.0.1"]}
+    assert first.kwargs == {
+        "trusted_ips": [GATEWAY, "10.0.0.1"],
+        "cloudflare_ranges": ["173.245.48.0/20"],
+    }
+
+
+CF_RANGES = ["173.245.48.0/20", "2400:cb00::/32"]  # two of https://www.cloudflare.com/ips/
+
+
+async def _resolved_client(headers: list[tuple[bytes, bytes]], ranges=CF_RANGES) -> str:
+    from app.services.trusted_proxy import TrustedProxyMiddleware
+
+    seen: dict = {}
+
+    async def app(scope, receive, send):
+        seen.update(client=scope["client"])
+
+    middleware = TrustedProxyMiddleware(app, trusted_ips=[GATEWAY], cloudflare_ranges=ranges)
+    scope = {"type": "http", "scheme": "http", "client": (GATEWAY, 50000), "headers": headers}
+    await middleware(scope, None, None)  # type: ignore[arg-type]
+    return seen["client"][0]
+
+
+@pytest.mark.parametrize("edge", ["173.245.48.7", "2400:cb00::1"])
+async def test_a_cloudflare_edge_is_replaced_by_cf_connecting_ip(edge):
+    headers = [(b"x-real-ip", edge.encode()), (b"cf-connecting-ip", b"198.51.100.23")]
+    assert await _resolved_client(headers) == "198.51.100.23"
+
+
+async def test_cf_connecting_ip_from_a_direct_client_is_ignored():
+    """A caller reaching the NAS directly is not a Cloudflare edge: its header is its own."""
+    headers = [(b"x-real-ip", b"203.0.113.9"), (b"cf-connecting-ip", b"10.9.9.9")]
+    assert await _resolved_client(headers) == "203.0.113.9"
+
+
+async def test_without_cloudflare_ranges_cf_connecting_ip_is_never_read():
+    headers = [(b"x-real-ip", b"173.245.48.7"), (b"cf-connecting-ip", b"198.51.100.23")]
+    assert await _resolved_client(headers, ranges=[]) == "173.245.48.7"
+
+
+@pytest.mark.parametrize("value", [b"", b"not-an-ip", b"1.2.3.4, 5.6.7.8"])
+async def test_a_malformed_cf_connecting_ip_keeps_the_edge_address(value):
+    headers = [(b"x-real-ip", b"173.245.48.7"), (b"cf-connecting-ip", value)]
+    assert await _resolved_client(headers) == "173.245.48.7"
+
+
+async def test_cloudflare_buckets_follow_cf_connecting_ip(client):
+    """End to end: one edge, rotating visitors — each visitor gets its own bucket."""
+    from app.services.trusted_proxy import TrustedProxyMiddleware
+
+    app = TrustedProxyMiddleware(
+        client._transport.app, trusted_ips=[GATEWAY], cloudflare_ranges=CF_RANGES
+    )
+    transport = ASGITransport(app=app, client=(GATEWAY, 50000))
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
+        edge = {"X-Real-IP": "173.245.48.7"}
+        same = [{**edge, "CF-Connecting-IP": "198.51.100.1"}] * 4
+        assert await _join_codes(c, same) == [404, 404, 404, 429]
+        other = [{**edge, "CF-Connecting-IP": "198.51.100.2"}]
+        assert await _join_codes(c, other) == [404]
+
+
+def test_a_malformed_cloudflare_range_is_rejected():
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(cloudflare_ip_ranges="173.245.48.0/20,not-a-range")
 
 
 async def test_mvp_rate_limited_per_ip(client_from, monkeypatch):
