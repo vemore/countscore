@@ -1492,6 +1492,18 @@ class AppLocalizationsBn extends AppLocalizations {
   String get pwaUpdateReload => 'পুনরায় লোড করুন';
 
   @override
+  String get appUpdateAvailable => 'CountScore এর একটি নতুন সংস্করণ উপলব্ধ';
+
+  @override
+  String get appUpdateDownload => 'আপডেট করুন';
+
+  @override
+  String get appUpdateDownloaded => 'CountScore এর নতুন সংস্করণ ডাউনলোড হয়েছে';
+
+  @override
+  String get appUpdateRestart => 'পুনরায় চালু করুন';
+
+  @override
   String get thresholdIsRequired => 'এই শর্তের জন্য একটি সীমা প্রয়োজন';
 
   @override

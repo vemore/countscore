@@ -114,6 +114,10 @@ at your own server in Settings → Server if you want the connected features.
   version, never twice in a session, and nothing in the app is gated on whether or how you
   rate. The About screen also links to the Play listing. No data is sent by the app either
   way: the sheet belongs to the Play Store.
+- **Updates**: when Google Play has a newer version, the Android app offers it in a banner —
+  *Update* downloads it in the background while you keep playing, then *Restart* installs it.
+  Close the banner and it stays away for three days; nothing is ever forced, and an install
+  not from Play is never asked. The PWA offers a *Reload* once a new build is deployed.
 - **Comfort**: light/dark/system theme, screen kept awake during a game, database
   export/import (Android only).
 - **Material Design 3** throughout, in a teal theme with the Nunito typeface bundled in the
@@ -134,7 +138,7 @@ at your own server in Settings → Server if you want the connected features.
 | Legacy migrator | `sqflite` ^2.4.3 — runs the migration chain on an existing database up to the current schema version, then Drift takes over |
 | UI | `flex_color_picker` ^4.0.0, `flutter_markdown_plus`, `qr` ^4.0.0 (the configuration QR code, drawn on the device) |
 | Group sync | `web_socket_channel` ^3.0.3 (change signal), `flutter_secure_storage` ^11.1.1 (device token), `crypto` ^3.0.7 (name-based uuids) |
-| Utilities | `intl`, `http`, `url_launcher` (report email, Play listing), `app_links` ^7.2.1 (the `countscore://join` link a configuration QR hands to the Android app), `share_plus` (share a result), `in_app_review` ^2.0.12 (Play review sheet), `package_info_plus` (version), `audioplayers` ^6.8.1 (game sounds), `wakelock_plus`, `shared_preferences`, `path_provider`, `file_picker` |
+| Utilities | `intl`, `http`, `url_launcher` (report email, Play listing), `app_links` ^7.2.1 (the `countscore://join` link a configuration QR hands to the Android app), `share_plus` (share a result), `in_app_review` ^2.0.12 (Play review sheet), `in_app_update` ^5.0.0 (Play update prompt), `package_info_plus` (version), `audioplayers` ^6.8.1 (game sounds), `wakelock_plus`, `shared_preferences`, `path_provider`, `file_picker` |
 
 Data access goes through the repository interfaces in `lib/repositories/`; screens never
 touch the database directly.

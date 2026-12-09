@@ -690,6 +690,14 @@
 
   "pwaUpdateReload": "새로고침",
 
+  "appUpdateAvailable": "CountScore의 새 버전을 사용할 수 있습니다",
+
+  "appUpdateDownload": "업데이트",
+
+  "appUpdateDownloaded": "CountScore의 새 버전을 다운로드했습니다",
+
+  "appUpdateRestart": "다시 시작",
+
   "thresholdIsRequired": "이 조건에는 임계값이 필수입니다",
 
   "thresholdTooLarge": "임계값이 {max}을(를) 초과할 수 없습니다",

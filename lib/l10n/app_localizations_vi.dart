@@ -1492,6 +1492,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pwaUpdateReload => 'Tải lại';
 
   @override
+  String get appUpdateAvailable => 'Đã có phiên bản mới của CountScore';
+
+  @override
+  String get appUpdateDownload => 'Cập nhật';
+
+  @override
+  String get appUpdateDownloaded => 'Đã tải xong phiên bản mới của CountScore';
+
+  @override
+  String get appUpdateRestart => 'Khởi động lại';
+
+  @override
   String get thresholdIsRequired => 'Ngưỡng là bắt buộc cho điều kiện này';
 
   @override

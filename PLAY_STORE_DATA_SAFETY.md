@@ -375,6 +375,14 @@ reading. Not linked to identity (there are no accounts), not used for tracking.
   limiting and never stores it; transient anti-abuse use of an IP address is not a declarable
   data type.
 - **App info and performance** — no crash reporting, no diagnostics, no analytics SDK.
+- **The Play review sheet and the Play update prompt** (`in_app_review`, `in_app_update`) —
+  the app hands the request to the Play Store app on the device and sends nothing itself.
+  Google's own data-safety table for in-app updates (checked 2026-12-09,
+  developer.android.com/guide/playcore/in-app-updates) lists device metadata, the app
+  version and the installed modules, used by Play "to determine if an update is available",
+  not transferred to third parties: Play's processing under the Google Play Terms of
+  Service, not the app's collection. Neither library adds a permission
+  (`.llmwiki/AppUpdates.md`).
 
 ---
 

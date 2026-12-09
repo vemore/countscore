@@ -802,6 +802,14 @@
 
   "pwaUpdateReload": "โหลดใหม่",
 
+  "appUpdateAvailable": "มี CountScore เวอร์ชันใหม่แล้ว",
+
+  "appUpdateDownload": "อัปเดต",
+
+  "appUpdateDownloaded": "ดาวน์โหลด CountScore เวอร์ชันใหม่แล้ว",
+
+  "appUpdateRestart": "รีสตาร์ท",
+
   "thresholdIsRequired": "จำเป็นต้องมีขีดจำกัด"
 ,
 

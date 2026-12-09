@@ -1487,6 +1487,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pwaUpdateReload => 'Reload';
 
   @override
+  String get appUpdateAvailable => 'A new version of CountScore is available';
+
+  @override
+  String get appUpdateDownload => 'Update';
+
+  @override
+  String get appUpdateDownloaded =>
+      'The new version of CountScore is downloaded';
+
+  @override
+  String get appUpdateRestart => 'Restart';
+
+  @override
   String get thresholdIsRequired =>
       'A threshold is required for this condition';
 

@@ -9,7 +9,7 @@ CountScore uses the following open-source packages. We are grateful to their aut
 
 ## Summary
 
-The 26 direct dependencies the app ships with are under: Apache-2.0 (1), BSD-2-Clause (1), BSD-3-Clause (17), MIT (7). Every licence below is permissive; none is copyleft, and there is no licence conflict. The one bundled font, Nunito, is under the **SIL Open Font License 1.1**, which allows bundling it in any application and asks only that the licence travel with it; the web version also serves its fallback fonts (Noto, OFL 1.1; Roboto, Apache 2.0) itself. The one non-open-source item is the Google Play Core review binary that `in_app_review` links on Android — see its note below.
+The 27 direct dependencies the app ships with are under: Apache-2.0 (1), BSD-2-Clause (1), BSD-3-Clause (17), MIT (8). Every licence below is permissive; none is copyleft, and there is no licence conflict. The one bundled font, Nunito, is under the **SIL Open Font License 1.1**, which allows bundling it in any application and asks only that the licence travel with it; the web version also serves its fallback fonts (Noto, OFL 1.1; Roboto, Apache 2.0) itself. The only non-open-source items are the Google Play Core binaries that `in_app_review` and `in_app_update` link on Android — see their notes below.
 
 Only direct dependencies are listed; their versions, and every transitive package, are in `pubspec.lock`. The app's licence page (About → Licenses, Flutter's `showLicensePage`) shows the full text of every package compiled into it, transitive ones included.
 
@@ -127,6 +127,12 @@ Only direct dependencies are listed; their versions, and every transitive packag
 **Copyright:** Copyright (c) 2020 Britannio Jarrett  
 **Repository:** https://github.com/britannio/in_app_review  
 **Note:** on Android it links `com.google.android.play:review` and `play-services-base`, Google binaries covered by the Play Core Software Development Kit Terms of Service rather than by an open-source licence. They are not redistributed by this repository; Gradle resolves them at build time.
+
+### in_app_update
+**License:** MIT  
+**Copyright:** Copyright (c) 2020 Victor Choueiri  
+**Repository:** https://github.com/jonasbark/flutter_in_app_update  
+**Note:** on Android it links `com.google.android.play:app-update`, a Google binary covered by the Play Core Software Development Kit Terms of Service rather than by an open-source licence. It is not redistributed by this repository; Gradle resolves it at build time.
 
 ### share_plus
 **License:** BSD-3-Clause  

@@ -18,6 +18,7 @@ import 'services/join_link_location.dart';
 import 'services/review_prompt.dart';
 import 'services/sync/sync_engine.dart';
 import 'utils/app_theme.dart';
+import 'widgets/app_update_listener.dart';
 import 'widgets/join_link_listener.dart';
 import 'widgets/pwa_update_listener.dart';
 
@@ -102,7 +103,10 @@ class MyApp extends StatelessWidget {
             builder: (context, child) => _SyncEventListener(
               child: PwaUpdateListener(
                 messengerKey: scaffoldMessengerKey,
-                child: child!,
+                child: AppUpdateListener(
+                  messengerKey: scaffoldMessengerKey,
+                  child: child!,
+                ),
               ),
             ),
             title: 'CountScore',

@@ -2527,6 +2527,30 @@ abstract class AppLocalizations {
   /// **'Recharger'**
   String get pwaUpdateReload;
 
+  /// Android only: snackbar shown at start when Google Play has a newer version of the app; its close icon hides it for three days
+  ///
+  /// In fr, this message translates to:
+  /// **'Une nouvelle version de CountScore est disponible'**
+  String get appUpdateAvailable;
+
+  /// Android only: action of the new-version snackbar; starts the Play download in the background
+  ///
+  /// In fr, this message translates to:
+  /// **'Mettre à jour'**
+  String get appUpdateDownload;
+
+  /// Android only: snackbar shown once Google Play has downloaded the new version and waits for a restart
+  ///
+  /// In fr, this message translates to:
+  /// **'La nouvelle version de CountScore est téléchargée'**
+  String get appUpdateDownloaded;
+
+  /// Android only: action of the downloaded-update snackbar; restarts the app onto the new version
+  ///
+  /// In fr, this message translates to:
+  /// **'Redémarrer'**
+  String get appUpdateRestart;
+
   /// Error under the threshold field of the game-type editor when a condition type is chosen and the threshold is left empty
   ///
   /// In fr, this message translates to:

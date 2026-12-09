@@ -663,6 +663,14 @@
 
   "pwaUpdateReload": "Neu laden",
 
+  "appUpdateAvailable": "Eine neue Version von CountScore ist verfügbar",
+
+  "appUpdateDownload": "Aktualisieren",
+
+  "appUpdateDownloaded": "Die neue Version von CountScore wurde heruntergeladen",
+
+  "appUpdateRestart": "Neu starten",
+
   "thresholdIsRequired": "Für diese Bedingung ist ein Schwellwert erforderlich",
 
   "thresholdTooLarge": "Der Schwellwert darf {max} nicht überschreiten",

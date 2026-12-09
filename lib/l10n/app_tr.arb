@@ -692,6 +692,14 @@
 
   "pwaUpdateReload": "Yeniden yükle",
 
+  "appUpdateAvailable": "CountScore'un yeni bir sürümü mevcut",
+
+  "appUpdateDownload": "Güncelle",
+
+  "appUpdateDownloaded": "CountScore'un yeni sürümü indirildi",
+
+  "appUpdateRestart": "Yeniden başlat",
+
   "thresholdIsRequired": "Bu koşul için eşik değeri gereklidir",
 
   "thresholdTooLarge": "Eşik değeri {max} değerini aşamaz",

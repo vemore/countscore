@@ -1,5 +1,7 @@
 # The Android app never tells its user that a newer version is out
 
+**Status:** done (2026-12-09) — closed by feat/android-in-app-update. On an Android build installed from Play, `AppUpdateListener` (`lib/widgets/app_update_listener.dart`) offers Play's flexible update in the PWA's snackbar plus a close icon — *Update*, then *Restart* (`completeUpdate`); closing it snoozes it for three days; web, debug and non-Play installs never ask Play (`lib/services/app_update.dart`, `in_app_update` 5.0.0, `.llmwiki/AppUpdates.md`). The device pass from Play internal testing is pending the next `release-android` run.
+
 - **Noted:** 2026-12-09 — requested by the user
 - **Theme:** in-app-update
 - **Area:** android

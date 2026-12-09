@@ -663,6 +663,14 @@
 
   "pwaUpdateReload": "Recarregar",
 
+  "appUpdateAvailable": "Uma nova versão do CountScore está disponível",
+
+  "appUpdateDownload": "Atualizar",
+
+  "appUpdateDownloaded": "A nova versão do CountScore foi baixada",
+
+  "appUpdateRestart": "Reiniciar",
+
   "thresholdIsRequired": "Um limite é necessário para esta condição",
 
   "thresholdTooLarge": "O limite não pode exceder {max}",

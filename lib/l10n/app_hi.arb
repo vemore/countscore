@@ -663,6 +663,14 @@
 
   "pwaUpdateReload": "फिर से लोड करें",
 
+  "appUpdateAvailable": "CountScore का नया संस्करण उपलब्ध है",
+
+  "appUpdateDownload": "अपडेट करें",
+
+  "appUpdateDownloaded": "CountScore का नया संस्करण डाउनलोड हो गया है",
+
+  "appUpdateRestart": "फिर से शुरू करें",
+
   "thresholdIsRequired": "इस शर्त के लिए एक सीमा आवश्यक है",
 
   "thresholdTooLarge": "सीमा {max} से अधिक नहीं हो सकती",

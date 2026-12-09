@@ -1483,6 +1483,18 @@ class AppLocalizationsTh extends AppLocalizations {
   String get pwaUpdateReload => 'โหลดใหม่';
 
   @override
+  String get appUpdateAvailable => 'มี CountScore เวอร์ชันใหม่แล้ว';
+
+  @override
+  String get appUpdateDownload => 'อัปเดต';
+
+  @override
+  String get appUpdateDownloaded => 'ดาวน์โหลด CountScore เวอร์ชันใหม่แล้ว';
+
+  @override
+  String get appUpdateRestart => 'รีสตาร์ท';
+
+  @override
   String get thresholdIsRequired => 'จำเป็นต้องมีขีดจำกัด';
 
   @override

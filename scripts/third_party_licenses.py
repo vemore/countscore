@@ -54,6 +54,12 @@ NOTES: dict[str, str] = {
         "rather than by an open-source licence. They are not redistributed by this "
         "repository; Gradle resolves them at build time."
     ),
+    "in_app_update": (
+        "on Android it links `com.google.android.play:app-update`, a Google binary covered "
+        "by the Play Core Software Development Kit Terms of Service rather than by an "
+        "open-source licence. It is not redistributed by this repository; Gradle resolves "
+        "it at build time."
+    ),
 }
 
 
@@ -239,8 +245,8 @@ def render(packages: list[Package]) -> str:
         "conflict. The one bundled font, Nunito, is under the **SIL Open Font License 1.1**, "
         "which allows bundling it in any application and asks only that the licence travel "
         "with it; the web version also serves its fallback fonts (Noto, OFL 1.1; Roboto, "
-        "Apache 2.0) itself. The one non-open-source item is the Google Play Core review binary that "
-        "`in_app_review` links on Android — see its note below.",
+        "Apache 2.0) itself. The only non-open-source items are the Google Play Core binaries that "
+        "`in_app_review` and `in_app_update` link on Android — see their notes below.",
         "",
         "Only direct dependencies are listed; their versions, and every transitive package, "
         "are in `pubspec.lock`. The app's licence page (About → Licenses, Flutter's "

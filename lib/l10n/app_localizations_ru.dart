@@ -1517,6 +1517,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pwaUpdateReload => 'Перезагрузить';
 
   @override
+  String get appUpdateAvailable => 'Доступна новая версия CountScore';
+
+  @override
+  String get appUpdateDownload => 'Обновить';
+
+  @override
+  String get appUpdateDownloaded => 'Новая версия CountScore загружена';
+
+  @override
+  String get appUpdateRestart => 'Перезапустить';
+
+  @override
   String get thresholdIsRequired => 'Для этого условия необходим порог';
 
   @override
