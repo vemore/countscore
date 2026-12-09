@@ -2,7 +2,7 @@
 
 > Scope: everything specific to the PWA build.
 > Related: [[DataLayer]] · [[MobileApp]] · [[Testing]] · [[LlmProviders]] · [[KnownLimits]]
-> Updated: 2026-11-17
+> Updated: 2026-12-09
 
 ## Facts
 
@@ -18,7 +18,7 @@ with the registration of ours · **`service_worker.js`**, CountScore's service w
 and updates", below) · **`fallback-fonts/OFL.txt` and
 `LICENSE-Apache-2.0.txt`**, the licences of the mirrored fallback fonts · `favicon.png` ·
 `icons/` (4 PNGs) · the two Drift runtime binaries: **`sqlite3.wasm` (748686 B, sqlite3 3.6.0)** and
-**`drift_worker.js` (357220 B, the prebuilt worker from drift 2.35.0)** · and
+**`drift_worker.js` (363283 B, the prebuilt worker from drift 2.35.4)** · and
 `sqlite3.wasm.sha256`, 279 B, the `sha256sum -c` file that records which release the wasm
 came from.
 
