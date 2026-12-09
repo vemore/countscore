@@ -110,17 +110,16 @@ void main() {
     expect(find.text(l10n.appUpdateAvailable), findsNothing);
     expect(fake.downloads, 0);
 
-    // Next launch, two days later: nothing, and Play is not even asked.
+    // Next launch, two days later: nothing (Play is asked, in case a download finished).
     now = now.add(const Duration(days: 2));
     await launch(tester);
     expect(find.text(l10n.appUpdateAvailable), findsNothing);
-    expect(fake.checks, 1);
+    expect(fake.checks, 2);
 
     // Once the snooze is over, the update is offered again.
     now = now.add(const Duration(days: 1, minutes: 1));
     await launch(tester);
     expect(find.text(l10n.appUpdateAvailable), findsOneWidget);
-    expect(fake.checks, 2);
   });
 
   testWidgets('a swipe dismisses and snoozes too', (tester) async {
@@ -172,7 +171,7 @@ void main() {
     expect(fake.downloads, 0);
   });
 
-  testWidgets('a download declined in Play offers nothing more',
+  testWidgets('a download declined or cancelled in Play is put off like a dismissal',
       (tester) async {
     fake.downloadSucceeds = false;
     await launch(tester);
@@ -182,6 +181,44 @@ void main() {
     expect(fake.downloads, 1);
     expect(find.byType(SnackBar), findsNothing);
     expect(fake.completes, 0);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(AppUpdatePrompt.prefsSnoozedUntil), isNotNull);
+
+    now = now.add(const Duration(days: 1));
+    await launch(tester);
+    expect(find.text(l10n.appUpdateAvailable), findsNothing);
+  });
+
+  testWidgets('a closed Restart prompt is not snoozed: it is back at the next start',
+      (tester) async {
+    fake.status = AppUpdateStatus.downloaded;
+    await launch(tester);
+    await tester.tap(closeIcon());
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.appUpdateDownloaded), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(AppUpdatePrompt.prefsSnoozedUntil), isNull);
+
+    now = now.add(const Duration(minutes: 5));
+    await launch(tester);
+    expect(find.text(l10n.appUpdateDownloaded), findsOneWidget);
+    expect(fake.completes, 0);
+  });
+
+  testWidgets('a finished download is offered even while the update is snoozed',
+      (tester) async {
+    // Dismissed as "available", then downloaded by Play anyway (e.g. from the store).
+    await launch(tester);
+    await tester.tap(closeIcon());
+    await tester.pumpAndSettle();
+
+    fake.status = AppUpdateStatus.downloaded;
+    now = now.add(const Duration(days: 1));
+    await launch(tester);
+    expect(find.text(l10n.appUpdateDownloaded), findsOneWidget);
+    await tester.tap(find.text(l10n.appUpdateRestart));
+    await tester.pumpAndSettle();
+    expect(fake.completes, 1);
   });
 
   testWidgets('no update available: no snackbar, no error', (tester) async {

@@ -3,6 +3,8 @@
 // method channel is mocked, so the real `in_app_update` Dart code runs; Play itself only
 // answers on a device with a Play-installed build (release-android, internal testing).
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:countscore/services/app_update.dart';
 
 const _channel = MethodChannel('de.ffuf.in_app_update/methods');
+const _events = EventChannel('de.ffuf.in_app_update/stateEvents');
 
 /// What the plugin's Kotlin side sends back for `checkForUpdate`.
 Map<String, Object?> _info({
@@ -35,20 +38,32 @@ void main() {
 
   final calls = <String>[];
   Object? Function(MethodCall call) answer = (_) => null;
+  // The install states the plugin's event channel sends (Play's int codes).
+  var installStates = <int>[];
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   setUp(() {
     calls.clear();
     answer = (_) => null;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_channel, (call) async {
+    installStates = [];
+    messenger.setMockMethodCallHandler(_channel, (call) async {
       calls.add(call.method);
       return answer(call);
     });
+    messenger.setMockStreamHandler(
+      _events,
+      MockStreamHandler.inline(onListen: (_, sink) {
+        for (final state in installStates) {
+          sink.success(state);
+        }
+      }),
+    );
   });
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_channel, null);
+    messenger.setMockMethodCallHandler(_channel, null);
+    messenger.setMockStreamHandler(_events, null);
   });
 
   var installerReads = 0;
@@ -160,10 +175,41 @@ void main() {
       expect(await source().download(), isFalse);
     });
 
-    test('completeUpdate calls completeFlexibleUpdate and swallows a failure',
+    test('a download cancelled from Play\'s notification ends the wait',
         () async {
+      // startFlexibleUpdate gets no reply for a cancel: only the state stream says so.
+      answer = (call) => Completer<Object?>().future;
+      installStates = [1, 2, 6]; // PENDING, DOWNLOADING, CANCELED
+      expect(await source().download(), isFalse);
+      expect(calls, ['startFlexibleUpdate']);
+    });
+
+    test('a download that fails mid-way ends the wait', () async {
+      answer = (call) => Completer<Object?>().future;
+      installStates = [2, 5]; // DOWNLOADING, FAILED
+      expect(await source().download(), isFalse);
+    });
+
+    test('the DOWNLOADED state ends the wait even before the method replies',
+        () async {
+      answer = (call) => Completer<Object?>().future;
+      installStates = [2, 11]; // DOWNLOADING, DOWNLOADED
+      expect(await source().download(), isTrue);
+    });
+
+    test('completeUpdate starts completeFlexibleUpdate and does not wait for it',
+        () async {
+      // On success Play restarts the app: the plugin never replies.
+      answer = (call) => Completer<Object?>().future;
+      await source().completeUpdate();
+      await pumpEventQueue();
+      expect(calls, ['completeFlexibleUpdate']);
+    });
+
+    test('completeUpdate swallows the error the plugin does reply', () async {
       answer = (_) => throw PlatformException(code: 'REQUIRE_CHECK_FOR_UPDATE');
       await source().completeUpdate();
+      await pumpEventQueue();
       expect(calls, ['completeFlexibleUpdate']);
     });
   });
@@ -191,9 +237,36 @@ void main() {
 
       now = now.add(AppUpdatePrompt.snoozePeriod - const Duration(minutes: 1));
       expect(await prompt.pending(), AppUpdateStatus.none);
-      expect(calls, isEmpty, reason: 'Play is not even asked while snoozed');
+      expect(calls, ['checkForUpdate'],
+          reason: 'Play is still asked: a finished download is never snoozed');
 
       now = now.add(const Duration(minutes: 1));
+      expect(await prompt.pending(), AppUpdateStatus.available);
+    });
+
+    test('a downloaded update is offered even while snoozed', () async {
+      answer = (_) => _info(availability: 1, installStatus: 11); // DOWNLOADED
+      final now = DateTime.utc(2026, 12, 9, 12);
+      final prompt = AppUpdatePrompt(source: source(), now: () => now);
+      await prompt.snooze();
+
+      expect(await prompt.pending(), AppUpdateStatus.downloaded);
+    });
+
+    test('the snooze is stored in UTC when the clock is local', () async {
+      answer = (_) => _info();
+      var now = DateTime(2026, 12, 9, 12); // local time
+      final prompt = AppUpdatePrompt(source: source(), now: () => now);
+      await prompt.snooze();
+
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getString(AppUpdatePrompt.prefsSnoozedUntil)!;
+      expect(stored, endsWith('Z'));
+      expect(stored, now.toUtc().add(AppUpdatePrompt.snoozePeriod).toIso8601String());
+
+      now = now.add(const Duration(days: 2, hours: 23));
+      expect(await prompt.pending(), AppUpdateStatus.none);
+      now = now.add(const Duration(hours: 1, minutes: 1));
       expect(await prompt.pending(), AppUpdateStatus.available);
     });
   });

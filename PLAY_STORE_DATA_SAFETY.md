@@ -381,7 +381,10 @@ reading. Not linked to identity (there are no accounts), not used for tracking.
   developer.android.com/guide/playcore/in-app-updates) lists device metadata, the app
   version and the installed modules, used by Play "to determine if an update is available",
   not transferred to third parties: Play's processing under the Google Play Terms of
-  Service, not the app's collection. Neither library adds a permission
+  Service, not the app's collection. Not declaring it is a **judgment call**: Google's page
+  says the developer is "solely responsible" for how the form is answered, and gives no
+  ruling on Play Core. The reading here matches the one already made for the review sheet;
+  revisit both together if Google publishes guidance. Neither library adds a permission
   (`.llmwiki/AppUpdates.md`).
 
 ---

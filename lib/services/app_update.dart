@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -28,11 +30,12 @@ abstract class AppUpdateSource {
 
   /// Starts the flexible flow: Play shows its own consent sheet, then downloads
   /// in the background. Completes with true once the download is finished,
-  /// false if the user declined it or it failed. Never throws.
+  /// false if the user declined it, cancelled it or it failed. Never throws.
   Future<bool> download();
 
-  /// Installs the downloaded update; Play restarts the app onto it. Never
-  /// throws.
+  /// Asks Play to install the downloaded update; Play then restarts the app
+  /// onto it. Returns at once and never throws: on success the app is
+  /// replaced, so there is nothing to wait for.
   Future<void> completeUpdate();
 }
 
@@ -42,6 +45,9 @@ const playStoreInstaller = 'com.android.vending';
 
 Future<String?> _platformInstaller() async =>
     (await PackageInfo.fromPlatform()).installerStore;
+
+Stream<InstallStatus> _platformInstallStatus() =>
+    InAppUpdate.installUpdateListener;
 
 /// The real source, over `in_app_update` (Play Core `app-update`).
 ///
@@ -56,15 +62,18 @@ class PlayAppUpdateSource implements AppUpdateSource {
     TargetPlatform? platform,
     bool? debug,
     Future<String?> Function()? installer,
+    Stream<InstallStatus> Function()? installStatus,
   })  : _isWeb = isWeb ?? kIsWeb,
         _platform = platform ?? defaultTargetPlatform,
         _debug = debug ?? kDebugMode,
-        _installer = installer ?? _platformInstaller;
+        _installer = installer ?? _platformInstaller,
+        _installStatus = installStatus ?? _platformInstallStatus;
 
   final bool _isWeb;
   final TargetPlatform _platform;
   final bool _debug;
   final Future<String?> Function() _installer;
+  final Stream<InstallStatus> Function() _installStatus;
 
   @override
   bool get supported =>
@@ -92,50 +101,84 @@ class PlayAppUpdateSource implements AppUpdateSource {
     }
   }
 
+  /// `startFlexibleUpdate` replies only when the download reaches `DOWNLOADED`,
+  /// when the consent sheet is declined, or on an install error. A download the
+  /// user cancels from Play's notification gets no reply at all, so the install
+  /// state stream is watched as well: `canceled` or `failed` ends the wait too.
   @override
   Future<bool> download() async {
-    try {
-      return await InAppUpdate.startFlexibleUpdate() == AppUpdateResult.success;
-    } catch (_) {
-      return false;
+    final done = Completer<bool>();
+    void finish(bool downloaded) {
+      if (!done.isCompleted) done.complete(downloaded);
     }
+
+    StreamSubscription<InstallStatus>? states;
+    try {
+      states = _installStatus().listen(
+        (status) {
+          if (status == InstallStatus.downloaded) finish(true);
+          if (status == InstallStatus.canceled ||
+              status == InstallStatus.failed) {
+            finish(false);
+          }
+        },
+        onError: (Object _) {},
+      );
+    } catch (_) {
+      // Without the stream, the method's own reply still ends most downloads.
+    }
+    unawaited(InAppUpdate.startFlexibleUpdate().then(
+      (result) => finish(result == AppUpdateResult.success),
+      onError: (Object _) => finish(false),
+    ));
+    final downloaded = await done.future;
+    await states?.cancel();
+    return downloaded;
   }
 
+  /// The plugin's `completeFlexibleUpdate` replies only on an error (no
+  /// earlier `checkForUpdate`, no foreground activity); on success Play
+  /// restarts the app and the call never returns. So it is started, not
+  /// awaited. Until it is called the download only waits on the device, which
+  /// is why the *Restart* prompt is offered again at every start.
   @override
   Future<void> completeUpdate() async {
-    try {
-      await InAppUpdate.completeFlexibleUpdate();
-    } catch (_) {
-      // Play keeps the download and installs it once the app is in the
-      // background; the user loses nothing.
-    }
+    unawaited(InAppUpdate.completeFlexibleUpdate().then(
+      (_) {},
+      onError: (Object _) {},
+    ));
   }
 }
 
 /// Decides whether the "new version" prompt is due, and remembers a dismissal.
 ///
 /// The prompt is the flexible flow only — never Play's blocking "immediate"
-/// one — and it can be dismissed: a dismissed prompt stays away for
-/// [snoozePeriod], so an update the user does not want yet is not offered at
-/// every launch.
+/// one. An *available* update can be put off: dismissed, or declined in Play's
+/// sheet, it stays away for [snoozePeriod]. A *downloaded* one is never
+/// snoozed: it waits on the device until `completeUpdate`, so *Restart* is
+/// offered at every start, as Google recommends.
 class AppUpdatePrompt {
   AppUpdatePrompt({AppUpdateSource? source, DateTime Function()? now})
       : source = source ?? PlayAppUpdateSource(),
         _now = now ?? DateTime.now;
 
-  /// ISO-8601 instant until which a dismissed prompt stays hidden.
+  /// ISO-8601 UTC instant until which an available update is not offered.
   static const prefsSnoozedUntil = 'appUpdateSnoozedUntil';
 
-  /// "A few days" (wip/done/2026-12-09-android-does-not-offer-the-latest-version.md).
+  /// "A few days" (wip/todo/2026-12-09-android-does-not-offer-the-latest-version.md).
   static const snoozePeriod = Duration(days: 3);
 
   final AppUpdateSource source;
   final DateTime Function() _now;
 
-  /// What to offer now: [AppUpdateStatus.none] while snoozed, otherwise what
-  /// Play says. Never throws.
+  /// What to offer now. Never throws.
+  ///
+  /// Play is asked first, even while snoozed, because a finished download must
+  /// be offered regardless; the snooze then hides only an *available* update.
   Future<AppUpdateStatus> pending() async {
     if (!source.supported) return AppUpdateStatus.none;
+    final status = await source.check();
+    if (status != AppUpdateStatus.available) return status;
     try {
       final prefs = await SharedPreferences.getInstance();
       final until = DateTime.tryParse(prefs.getString(prefsSnoozedUntil) ?? '');
@@ -143,16 +186,16 @@ class AppUpdatePrompt {
     } catch (_) {
       return AppUpdateStatus.none;
     }
-    return source.check();
+    return status;
   }
 
-  /// The user closed the prompt: hide it for [snoozePeriod].
+  /// The user put the update off: hide an available update for [snoozePeriod].
   Future<void> snooze() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         prefsSnoozedUntil,
-        _now().add(snoozePeriod).toIso8601String(),
+        _now().toUtc().add(snoozePeriod).toIso8601String(),
       );
     } catch (_) {
       // Not remembered: the prompt comes back at the next launch, no worse.

@@ -13,8 +13,11 @@ import '../services/app_update.dart';
 /// plus a close icon — offers *Update*. Play then shows its own consent sheet
 /// and downloads in the background while the app keeps running; when the
 /// download is done a second snackbar offers *Restart*, which installs it
-/// (`completeUpdate`). Closing either snackbar, by its icon or a swipe, hides
-/// the prompt for [AppUpdatePrompt.snoozePeriod]. Never a forced update.
+/// (`completeUpdate`). Closing the *Update* snackbar, by its icon or a swipe,
+/// or declining or cancelling the download, puts the update off for
+/// [AppUpdatePrompt.snoozePeriod]. Closing *Restart* hides it for this run only:
+/// a downloaded update waits on the device until `completeUpdate`, so it is
+/// offered again at the next start. Never a forced update.
 ///
 /// Does nothing on the web, in a debug build or on an install not from Play
 /// ([PlayAppUpdateSource]).
@@ -58,6 +61,7 @@ class _AppUpdateListenerState extends State<AppUpdateListener> {
           (l10n) => l10n.appUpdateAvailable,
           (l10n) => l10n.appUpdateDownload,
           _download,
+          snoozeOnDismiss: true,
         );
       case AppUpdateStatus.downloaded:
         _offerRestart();
@@ -71,21 +75,27 @@ class _AppUpdateListenerState extends State<AppUpdateListener> {
     _downloading = true;
     final downloaded = await _prompt.source.download();
     _downloading = false;
-    // Declined in Play's sheet, or failed: nothing more this run.
-    if (downloaded && mounted) _offerRestart();
+    if (downloaded) {
+      if (mounted) _offerRestart();
+    } else {
+      // Declined in Play's sheet, cancelled or failed: put off like a dismissal.
+      await _prompt.snooze();
+    }
   }
 
   void _offerRestart() => _offer(
         (l10n) => l10n.appUpdateDownloaded,
         (l10n) => l10n.appUpdateRestart,
         () => unawaited(_prompt.source.completeUpdate()),
+        snoozeOnDismiss: false,
       );
 
   void _offer(
     String Function(AppLocalizations) message,
     String Function(AppLocalizations) action,
-    VoidCallback onPressed,
-  ) {
+    VoidCallback onPressed, {
+    required bool snoozeOnDismiss,
+  }) {
     final messenger = widget.messengerKey.currentState;
     final l10n = AppLocalizations.of(context);
     if (messenger == null || l10n == null) return;
@@ -97,6 +107,7 @@ class _AppUpdateListenerState extends State<AppUpdateListener> {
         action: SnackBarAction(label: action(l10n), onPressed: onPressed),
       ),
     );
+    if (!snoozeOnDismiss) return;
     unawaited(shown.closed.then((reason) {
       if (reason == SnackBarClosedReason.dismiss ||
           reason == SnackBarClosedReason.swipe) {

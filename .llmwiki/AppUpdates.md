@@ -32,34 +32,44 @@ one.
 1. `PlayAppUpdateSource.supported` — false on the web (`kIsWeb`), off Android
    (`defaultTargetPlatform`) and in a debug build (`kDebugMode`): nothing more is read, not
    even SharedPreferences, and the plugin is never called (it has no web implementation).
-2. The snooze: SharedPreferences `appUpdateSnoozedUntil` (ISO-8601); before that instant,
-   nothing — Play is not asked.
-3. The installer: `PackageInfo.installerStore` must be `com.android.vending` (the Play Store,
+2. The installer: `PackageInfo.installerStore` must be `com.android.vending` (the Play Store,
    internal testing and internal app sharing included). A sideloaded or `flutter run` APK
    stops here; Play would refuse it anyway (`ERROR_APP_NOT_OWNED`).
-4. `InAppUpdate.checkForUpdate()`: `installStatus == downloaded` → **downloaded** (a download
+3. `InAppUpdate.checkForUpdate()`: `installStatus == downloaded` → **downloaded** (a download
    from an earlier run never installed); `updateAvailable` with `flexibleUpdateAllowed` →
    **available**; anything else → none. Any exception — no Play Store, signed out, offline,
    an availability code the plugin cannot map (its `firstWhere` throws) — is none: the user
    never sees an error from a prompt they did not ask for.
+4. The snooze, for **available** only: SharedPreferences `appUpdateSnoozedUntil` (an ISO-8601
+   UTC instant); before it, none. Play is asked even while snoozed, because a finished
+   download is never snoozed (below).
 
 **What it shows.** A persistent `SnackBar` with `showCloseIcon: true` — the PWA's snackbar plus
 a close icon:
 
 - *available* — "A new version of CountScore is available", action *Update* (ARB
   `appUpdateAvailable`, `appUpdateDownload`). *Update* calls `startFlexibleUpdate`: Play
-  shows its own consent sheet, then downloads in the background. The plugin completes that
-  call when the download reaches `DOWNLOADED`, or with `USER_DENIED_UPDATE` / an error.
+  shows its own consent sheet, then downloads in the background. The plugin replies to that
+  call when the download reaches `DOWNLOADED`, with `USER_DENIED_UPDATE`, or on an install
+  error — but **not** when the user cancels the download from Play's notification. So
+  `PlayAppUpdateSource.download()` also listens to the plugin's install-state stream
+  (`InAppUpdate.installUpdateListener`): `downloaded` ends the wait with success, `canceled`
+  and `failed` without.
 - *downloaded* — "The new version of CountScore is downloaded", action *Restart*
   (`appUpdateDownloaded`, `appUpdateRestart`), shown when the download completes in this run
   or found at launch. *Restart* calls `completeFlexibleUpdate` (Play's `completeUpdate`): Play
-  installs and restarts the app. A failure there is swallowed — Play installs a downloaded
-  update by itself once the app is in the background.
-- A download declined or failed in Play's sheet shows nothing more in this run.
+  installs and restarts the app. Play does **not** install a flexible download by itself:
+  until `completeUpdate` is called it waits on the device, which is why *Restart* is offered
+  at every start. The plugin replies to `completeFlexibleUpdate` only on an error (no earlier
+  check, no foreground activity) — on success the app is replaced — so the call is started,
+  never awaited, and an error is ignored.
 
-**Snooze.** Closing either snackbar — its close icon (`SnackBarClosedReason.dismiss`) or a
-swipe (`swipe`) — writes `appUpdateSnoozedUntil` = now + `AppUpdatePrompt.snoozePeriod`
-(**3 days**). Acting on it (*Update*, *Restart*, reason `action`) does not snooze.
+**Snooze.** Closing the *Update* snackbar — its close icon (`SnackBarClosedReason.dismiss`) or
+a swipe (`swipe`) — or a download that ends without completing (declined in Play's sheet,
+cancelled, failed) writes `appUpdateSnoozedUntil` = now (in UTC) +
+`AppUpdatePrompt.snoozePeriod` (**3 days**). Closing *Restart* hides it for this run only, as
+Google recommends prompting for a downloaded update until it is installed. Acting on a
+snackbar (reason `action`) does not snooze.
 
 **A known cost of a persistent snackbar.** `ScaffoldMessenger` shows one snackbar at a time, so
 an app snackbar raised while the prompt is up waits behind it until the prompt is acted on or
@@ -74,7 +84,8 @@ in-app updates (developer.android.com/guide/playcore/in-app-updates, "Data safet
 collected "to determine if an update is available", encrypted, not transferred to third
 parties, deleted after a fixed retention period. That is Play's processing, as for the
 in-app review sheet (`in_app_review`, [[MobileApp]]), which the declaration has never listed;
-`PLAY_STORE_DATA_SAFETY.md` "Do NOT declare" records the reasoning. The plugin's
+`PLAY_STORE_DATA_SAFETY.md` "Do NOT declare" records the reasoning, and that it is a judgment
+call Google leaves to the developer. The plugin's
 `AndroidManifest.xml` declares no permission and `app-update` 2.1.0 adds none to the merged
 release manifest ([[Release]] "Permissions").
 
@@ -85,7 +96,7 @@ build time (`scripts/third_party_licenses.py`, `NOTES`).
 ### Tests
 
 `test/services/app_update_test.dart` runs the real plugin Dart code over a mocked
-`de.ffuf.in_app_update/methods` channel; `test/widgets/app_update_listener_test.dart` drives
+`de.ffuf.in_app_update/methods` channel and `de.ffuf.in_app_update/stateEvents` stream; `test/widgets/app_update_listener_test.dart` drives
 the listener with a fake `AppUpdateSource` and a hand-moved clock ([[Testing]]). The full
 flow — Play's sheet, the download, the restart — needs a Play-installed build on a device
 and an older version installed; it is a `release-android` internal-testing pass
@@ -95,8 +106,13 @@ and an older version installed; it is a `release-android` internal-testing pass
 
 - **Flexible only, dismissible, snoozed for three days (user, 2026-12-09).** No forced
   update, so Play's immediate flow is never called. "A few days" became
-  `Duration(days: 3)`.
-  `wip/done/2026-12-09-android-does-not-offer-the-latest-version.md`.
+  `Duration(days: 3)`. `wip/todo/2026-12-09-android-does-not-offer-the-latest-version.md`
+  (open until the device pass from Play internal testing).
+- **A downloaded update is never snoozed (review of #305, 2026-12-09).** The first version
+  snoozed a closed *Restart* too, believing Play installed a waiting download by itself; it
+  does not, so a closed *Restart* would have left the download on the device for three days
+  at a time. Since then Play is asked at every start, snoozed or not, and only an
+  *available* update is put off — by a dismissal, or by a download declined or cancelled.
 - **`in_app_update`, not `in_app_update_flutter` or `in_app_update_android` (2026-12-09).**
   `in_app_update` 5.0.0 (2026-07, MIT, jonasbark.de, 160/160 pub points, about 527 000
   downloads in 30 days) is Android-only, a thin method channel over the current Play Core
