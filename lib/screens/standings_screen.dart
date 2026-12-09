@@ -124,8 +124,9 @@ class _Standings extends StatelessWidget {
     final ranking = GameRanking.of(gameProvider, gameType);
     // The analysis is the app's only network call: without a server it is not
     // offered, and Play again takes the row.
+    // Offered the public server counts: the analysis screen asks first.
     final canAnalyse =
-        finished && context.watch<BackendProvider>().isConfigured;
+        finished && context.watch<BackendProvider>().canConnect;
 
     return Column(
       children: [

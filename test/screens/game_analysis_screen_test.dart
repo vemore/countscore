@@ -67,6 +67,7 @@ class _GameProviderWithCurrentGame extends GameProvider {
 Widget _wrap(
   Widget child, {
   String? backendUrl,
+  bool offersDefault = false,
   GameProvider? gameProvider,
   Locale locale = const Locale('en', ''),
   ThemeData? theme,
@@ -75,7 +76,10 @@ Widget _wrap(
     providers: [
       ChangeNotifierProvider(create: (_) => gameProvider ?? GameProvider()),
       ChangeNotifierProvider(create: (_) => GameTypeProvider()),
-      ChangeNotifierProvider(create: (_) => BackendProvider(backendUrl)),
+      ChangeNotifierProvider(
+        create: (_) =>
+            BackendProvider(backendUrl, offersDefault: offersDefault),
+      ),
     ],
     child: MaterialApp(
       localizationsDelegates: const [
@@ -102,6 +106,15 @@ MockClient _failing(int status, String detail) => MockClient(
     );
 
 MockClient _failing502() => _failing(502, 'upstream LLM error: RuntimeError');
+
+/// A backend that writes an analysis, and records every request it gets.
+MockClient _recording(List<http.BaseRequest> seen) => MockClient((request) async {
+      seen.add(request);
+      return http.Response.bytes(
+        utf8.encode(jsonEncode({'content': 'Analyse publique.', 'model': 'm'})),
+        200,
+      );
+    });
 
 /// Drives the screen from tapped button to settled failure.
 ///
@@ -189,6 +202,89 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('share_result')), findsNothing);
+  });
+
+  testWidgets(
+      'offered the default server, Generate asks first and a decline sends nothing',
+      (tester) async {
+    final seen = <http.BaseRequest>[];
+    await tester.pumpWidget(_wrap(
+      GameAnalysisScreen(
+        repository: _FakeAnalysisRepository(),
+        httpClient: _recording(seen),
+      ),
+      offersDefault: true,
+      gameProvider: _GameProviderWithCurrentGame(),
+    ));
+    await tester.pumpAndSettle();
+
+    // A fresh install sees the feature, not the "set up a server" page.
+    expect(find.byKey(const Key('analysis_no_server')), findsNothing);
+    await tester.tap(find.byKey(const Key('analysis_generate')));
+    await tester.pumpAndSettle();
+
+    // The consent screen names the server before anything is sent.
+    expect(find.byKey(const Key('server_consent_title')), findsOneWidget);
+    expect(find.textContaining('countscore.vemore.fr.eu.org'), findsOneWidget);
+    expect(seen, isEmpty);
+
+    await tester.ensureVisible(find.byKey(const Key('server_consent_decline')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('server_consent_decline')));
+    await tester.pumpAndSettle();
+
+    expect(seen, isEmpty, reason: 'a declined consent screen sends nothing');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('backendUrl'), isNull,
+        reason: 'declining stores nothing, so the offer stays');
+    expect(find.byKey(const Key('analysis_generate')), findsOneWidget);
+  });
+
+  testWidgets('an accepted consent screen sends the analysis to the default server',
+      (tester) async {
+    final seen = <http.BaseRequest>[];
+    await tester.pumpWidget(_wrap(
+      GameAnalysisScreen(
+        repository: _FakeAnalysisRepository(),
+        httpClient: _recording(seen),
+      ),
+      offersDefault: true,
+      gameProvider: _GameProviderWithCurrentGame(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('analysis_generate')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('server_consent_accept')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('server_consent_accept')));
+    await tester.pumpAndSettle();
+
+    expect(seen.single.url.host, 'countscore.vemore.fr.eu.org');
+    expect(seen.single.url.path, '/comments/game-analysis');
+    expect(find.text('Analyse publique.'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('backendUrl'), BackendProvider.defaultServer);
+  });
+
+  testWidgets('a server turned off is not replaced by the default',
+      (tester) async {
+    // Stored empty: the user turned the server off. What load() makes of that
+    // is what the app starts with.
+    SharedPreferences.setMockInitialValues({'backendUrl': ''});
+    final start = (await tester.runAsync(BackendProvider.load))!;
+    expect(start.url, isNull);
+    expect(start.offersDefault, isFalse);
+    await tester.pumpWidget(_wrap(
+      GameAnalysisScreen(repository: _FakeAnalysisRepository()),
+      backendUrl: start.url,
+      offersDefault: start.offersDefault,
+      gameProvider: _GameProviderWithCurrentGame(),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('analysis_no_server')), findsOneWidget);
+    expect(find.byKey(const Key('analysis_generate')), findsNothing);
   });
 
   testWidgets('configuring a server brings the generate button back',

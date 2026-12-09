@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import BigInteger, Column, DateTime, Index
+from sqlalchemy import BigInteger, Column, DateTime, Index, Integer
 from sqlmodel import Field, SQLModel
 
 
@@ -18,6 +18,12 @@ def next_month_start(now: datetime) -> datetime:
     if now.month == 12:
         return datetime(now.year + 1, 1, 1, tzinfo=UTC)
     return datetime(now.year, now.month + 1, 1, tzinfo=UTC)
+
+
+def next_week_start(now: datetime) -> datetime:
+    """Midnight UTC on the Monday after ``now``: when a weekly analysis count ends."""
+    midnight = datetime(now.year, now.month, now.day, tzinfo=UTC)
+    return midnight + timedelta(days=7 - midnight.weekday())
 
 
 def _next_budget_reset() -> datetime:
@@ -54,6 +60,15 @@ class Group(SQLModel, table=True):
     budget_resets_at: datetime = Field(
         default_factory=_next_budget_reset,
         sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    # The analyses generated this week, for GROUP_ANALYSES_PER_WEEK, and the end of that
+    # week (next Monday, 00:00 UTC). NULL until the group's first analysis is counted;
+    # app.services.budget.current_week rolls the count over once the week has passed.
+    weekly_analyses_used: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+    weekly_analyses_resets_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
 
     created_at: datetime = Field(

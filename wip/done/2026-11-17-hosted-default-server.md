@@ -1,5 +1,7 @@
 # The app does nothing connected until a user hosts a server
 
+**Status:** done (2026-12-09) — closed by feat/hosted-default-server. `BackendProvider.defaultServer` is offered to an install that stores no URL and used only once `ServerConsentScreen` is accepted (Generate, group Create or Join, Settings → *Use the public server*); `GROUP_ANALYSES_PER_WEEK` caps a group's analyses per week with a 402 the app shows as "available again on <date>" (Alembic 0008). Production must set `GROUP_ANALYSES_PER_WEEK=5`.
+
 - **Noted:** 2026-11-17 — requested by the user; decisions taken 2026-12-09
 - **Theme:** hosted-instance
 - **Area:** backend

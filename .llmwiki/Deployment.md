@@ -255,7 +255,9 @@ Actions after a merge to `main` that touches the app, or on a manual run; it als
 privacy policy page, which Pages served from `main:/docs` before. Nothing on the NAS is
 involved, and no backend URL is built in. It is **cross-origin** to every backend: an operator
 whose users run it lists `https://<owner>.github.io` in `CORS_ORIGINS` and serves over
-`https://`. Details: [[Web]].
+`https://`. Details: [[Web]]. Since 2026-12-09 that includes the public instance, which this
+copy offers after consent like any install: production's `CORS_ORIGINS` must list the Pages
+origin, or the Pages PWA's first connected request fails.
 
 ### Environment variables
 
@@ -270,6 +272,7 @@ whose users run it lists `https://<owner>.github.io` in `CORS_ORIGINS` and serve
 | `COMMENT_MEMORY_SIZE` | Comments kept in the sliding memory | `5` |
 | `DEFAULT_BUDGET_CENTS` | Monthly budget per group | `100` |
 | `MAX_BUDGET_CENTS` | Ceiling the group owner may set through `PATCH /groups/me/settings`. Unset = `DEFAULT_BUDGET_CENTS` | unset |
+| `GROUP_ANALYSES_PER_WEEK` | Analyses a group may generate per week (Monday 00:00 UTC), refused with 402 past it. Unset or empty = no cap; at least 1. **Production sets `5`**: it is the public instance the app offers ([[Security]]) | unset |
 | `MAX_STREAMS_PER_DEVICE` | Concurrent `/sync/stream` connections per device (1013 beyond) | `3` |
 | `LLM_PROVIDER` | ZapZap provider: `bedrock` \| `gemini` \| `mistral` | `bedrock` |
 | `BEDROCK_MODEL_ID` | Bedrock model | `us.meta.llama3-3-70b-instruct-v1:0` |

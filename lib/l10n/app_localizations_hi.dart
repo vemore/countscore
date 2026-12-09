@@ -630,6 +630,11 @@ class AppLocalizationsHi extends AppLocalizations {
       'आपके समूह ने इस महीने का विश्लेषण बजट खत्म कर दिया है। यह अगले महीने की शुरुआत में फिर से मिलेगा।';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'आपके समूह ने इस हफ़्ते की विश्लेषण सीमा पूरी कर ली है। $date को फिर से उपलब्ध होगा।';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'कोई शैली नहीं चुनी गई: इस साझा खेल का विश्लेषण समूह की शैली और भाषा में होगा।';
 
@@ -657,10 +662,32 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'कनेक्टेड सुविधाओं के लिए एक CountScore सर्वर आवश्यक है। इसे backend/ फ़ोल्डर से इंस्टॉल करें और उसका पता यहाँ दर्ज करें। सर्वर के बिना, कोई भी डेटा इस डिवाइस से बाहर नहीं जाता।';
+      'कनेक्टेड सुविधाओं के लिए CountScore सर्वर चाहिए: सार्वजनिक सर्वर इस्तेमाल करें, या यहाँ अपने होस्ट किए गए सर्वर का पता डालें (backend/ फ़ोल्डर)। सर्वर के बिना कोई भी डेटा इस डिवाइस से बाहर नहीं जाता।';
 
   @override
   String get backendNotConfigured => 'कोई सर्वर कॉन्फ़िगर नहीं है';
+
+  @override
+  String get serverConsentTitle =>
+      'CountScore का सार्वजनिक सर्वर इस्तेमाल करें?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'समूह, सिंक और AI विश्लेषण एक सर्वर के ज़रिए चलते हैं। CountScore एक सार्वजनिक सर्वर देता है: $server, जिसे CountScore के डेवलपर चलाते हैं और जिस तक Cloudflare के ज़रिए पहुँचा जाता है। अगर आप स्वीकार करते हैं, तो यह डिवाइस आपके साझा किए गए या विश्लेषण के लिए भेजे गए खेल — खेल और खिलाड़ियों के नाम, स्कोर, राउंड की टिप्पणियाँ, और विश्लेषण के लिए हर खिलाड़ी के पिछले 10 खेल — और समूह में आपका उपनाम इस सर्वर को भेजेगा। AI विश्लेषण वह AI प्रदाता लिखता है जिसे सर्वर बुलाता है। अभी तक कुछ भी नहीं भेजा गया है।';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'मुफ़्त, कुछ सीमाओं के साथ: हर समूह को हर हफ़्ते कुछ AI विश्लेषण मिलते हैं। आप कभी भी सेटिंग्स में अपने सर्वर पर जा सकते हैं या इसे बंद कर सकते हैं।';
+
+  @override
+  String get serverConsentAccept => 'स्वीकार करें और जारी रखें';
+
+  @override
+  String get serverConsentDecline => 'अभी नहीं';
+
+  @override
+  String get useDefaultServer => 'सार्वजनिक सर्वर इस्तेमाल करें';
 
   @override
   String get backendUrlInvalid =>

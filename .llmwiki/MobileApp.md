@@ -2,7 +2,7 @@
 
 > Scope: the Flutter app's own structure — entry point, state, screens, models.
 > Related: [[DataLayer]] · [[Schema]] · [[I18n]] · [[Web]] · [[Testing]]
-> Updated: 2026-11-25
+> Updated: 2026-12-09
 
 ## Facts
 
@@ -43,12 +43,16 @@ whether the connected features exist; the third starts the review prompt's clock
 | `settings_provider.dart` | Wakelock toggle, *Game sounds* (key `gameSounds`, off by default, the one `GameSounds` reads) and the board's layout, `BoardView` (`lanes` or `rows`, key `boardView`, app-wide) — all SharedPreferences-backed, read by `ready` — and DB export/import. The **only** caller of `DatabaseService` for I/O. Exposes `supportsDbExportImport => !kIsWeb`. |
 | `theme_provider.dart` | `ThemeMode` only, persisted to SharedPreferences under `themeMode` as `ThemeMode.name`. `load()` is called from `main()` before `runApp`. |
 | `group_provider.dart` | The groups this device is in, one `GroupSession` each (`group_session.dart`, a `part` of it: token, WebSocket, poll and debounce timers, status, counts, owner flag, generation), and what they share: the server, the nickname, the local-write trigger, the lifecycle, a `SyncEvent` stream shown as snackbars by `_SyncEventListener` in `main.dart`. `memberships` and `session(groupId)` are the API every screen reads — a game's analysis, its share and its rematch go to its own group, and each group's card in Settings → Groups to its session; `status` (the worst), `pendingChanges` (the sum) and `isJoined` sum every group up. At most `maxGroups` (5), `canJoinMore` below it. A `ChangeNotifierProxyProvider` over `BackendProvider`: runs only with a URL **and** a device token. Its stored memberships are read by the first `updateBackend`, which the proxy makes on creation; `loaded` completes then, and until it does `isJoined` reads false. Calls `GameProvider.refreshFromSync` after remote changes. See [[Sync]]. |
-| `backend_provider.dart` | The self-hosted backend base URL, SharedPreferences key `backendUrl`, **no default**. `check()` validates and canonicalises what the user typed; `isConfigured` gates every connected feature. `load()` is called from `main()` before `runApp`. |
+| `backend_provider.dart` | The backend base URL, SharedPreferences key `backendUrl`. `check()` validates and canonicalises what the user typed. `load()`, called from `main()` before `runApp`, returns `(url, offersDefault)`: a stored value (even empty, "turned off") wins, then the `BACKEND_URL` seed; only an install with neither is *offered* `defaultServer`, the public instance. `isConfigured` (a URL is set) is the only state that sends anything; `canConnect` (`isConfigured` or `offersDefault`) gates the connected entries, which reach the server through `ensureServer` and its consent screen ([[LlmProviders]]). |
 
 ### Screens — `lib/screens/`
 
 `settings_screen` is a `StatefulWidget` since the Server section (it owns the URL
-`TextEditingController`).
+`TextEditingController`); *Use the public server* there opens `server_consent_screen`.
+
+`server_consent_screen` names the public default server, its operator and what this device
+would send, and returns whether the user accepted; `ensureServer(context)` beside it is what
+Generate and the group Create and Join call before anything is sent ([[Security]]).
 
 `home_screen` (the game list, below) · `game_board_screen` (the scoring grid) ·
 `game_types_screen` · `create_game_screen` ·
@@ -917,6 +921,10 @@ not "fix" it by hardcoding a codepoint.
   never been configured makes no network request at all; `--dart-define=BACKEND_URL` seeds
   the setting for a dev build and is absent from every published one. See [[LlmProviders]]
   and `README.md` (Privacy).
+
+  > **Status: Outdated** (2026-12-09) — the public instance is now offered as a default,
+  > but only behind a consent screen: an install still makes no network request before it is
+  > accepted, and a stored URL is never replaced ([[Security]], `feat/hosted-default-server`).
 - **`ThemeProvider` is preloaded rather than self-loading.** `SettingsProvider` loads its
   prefs asynchronously from its own constructor, which is fine for a wakelock but would
   paint one frame of the wrong theme on every cold start. So the theme is read in `main()`

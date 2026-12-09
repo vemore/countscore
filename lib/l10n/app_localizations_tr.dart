@@ -630,6 +630,11 @@ class AppLocalizationsTr extends AppLocalizations {
       'Grubunuz bu ay için analiz bütçesini tüketmiştir. Gelecek ayın başında yenilenir.';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'Grubunuz haftalık analiz sınırına ulaştı. $date tarihinde yeniden kullanılabilir.';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'Stil seçilmedi: bu paylaşılan oyun grubun stili ve diliyle analiz edilecek.';
 
@@ -657,10 +662,32 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Bağlantılı özellikler bir CountScore sunucusu gerektirir. Backend/ klasöründen birisini kurun ve adresini buraya girin. Sunucu olmadığında, hiçbir veri bu cihazdan çıkmaz.';
+      'Bağlantılı özellikler bir CountScore sunucusu gerektirir: herkese açık sunucuyu kullanın veya kendi barındırdığınız bir sunucunun adresini buraya girin (backend/ klasörü). Sunucu olmadan hiçbir veri bu cihazdan çıkmaz.';
 
   @override
   String get backendNotConfigured => 'Sunucu yapılandırılmadı';
+
+  @override
+  String get serverConsentTitle =>
+      'CountScore\'un herkese açık sunucusu kullanılsın mı?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'Gruplar, eşitleme ve yapay zekâ analizi bir sunucu üzerinden çalışır. CountScore herkese açık bir sunucu sunar: $server; CountScore\'un geliştiricisi tarafından işletilir ve Cloudflare üzerinden erişilir. Kabul ederseniz bu cihaz, paylaştığınız veya analiz ettirdiğiniz oyunları — oyun ve oyuncu adları, skorlar, tur yorumları ve bir analiz için her oyuncunun son 10 oyunu — ve grup takma adınızı bu sunucuya gönderir. Yapay zekâ analizini, sunucunun çağırdığı yapay zekâ sağlayıcısı yazar. Henüz hiçbir şey gönderilmedi.';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'Ücretsiz, sınırlarla: her grup haftada birkaç yapay zekâ analizi hakkına sahiptir. İstediğiniz zaman Ayarlar\'dan kendi sunucunuza geçebilir veya sunucuyu kapatabilirsiniz.';
+
+  @override
+  String get serverConsentAccept => 'Kabul et ve devam et';
+
+  @override
+  String get serverConsentDecline => 'Şimdi değil';
+
+  @override
+  String get useDefaultServer => 'Herkese açık sunucuyu kullan';
 
   @override
   String get backendUrlInvalid =>

@@ -6,9 +6,12 @@ import '../providers/backend_provider.dart';
 import '../providers/group_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/theme_provider.dart';
+import '../utils/group_label.dart';
 import '../utils/insets.dart';
 import '../widgets/config_share_sheet.dart';
 import '../widgets/group_settings_section.dart';
+import '../widgets/replace_config_dialog.dart' show GroupList;
+import 'server_consent_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -59,41 +62,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ));
   }
 
-  /// Clearing the server while in groups leaves every one, after asking.
-  Future<bool> _clearServer() async {
+  /// Leaving the current server while in groups leaves every one, after
+  /// asking: the groups cannot follow, and their device tokens must not reach
+  /// the next server. True when there was nothing to leave or the user agreed
+  /// and every group was left; [clearing] picks the wording of the question.
+  Future<bool> _leaveGroupsFirst({required bool clearing}) async {
     final l10n = AppLocalizations.of(context)!;
     final group = context.read<GroupProvider>();
-    if (group.isJoined) {
-      // Counted now: leaving empties the outbox, and a write made a moment ago
-      // is not in the figure the last sync pass left behind.
-      final pending = await group.countPending();
-      if (!mounted) return false;
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(l10n.confirmation),
-          content: Text(
-            pending > 0
-                ? l10n.replaceConfigUnsynced(pending)
-                : l10n.clearServerLeavesGroups(group.memberships.length),
-            key: const Key('clear_server_question'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.cancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(pending > 0 ? l10n.replaceConfigLeaveAnyway : l10n.clear),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return false;
-      await group.leave();
-    }
+    if (!group.isJoined) return true;
+    // Counted now: leaving empties the outbox, and a write made a moment ago
+    // is not in the figure the last sync pass left behind.
+    final pending = await group.countPending();
     if (!mounted) return false;
+    final groups = [for (final s in group.memberships) groupLabel(l10n, s)];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.confirmation),
+        content: pending > 0
+            ? Text(l10n.replaceConfigUnsynced(pending),
+                key: const Key('clear_server_question'))
+            : clearing
+                ? Text(l10n.clearServerLeavesGroups(groups.length),
+                    key: const Key('clear_server_question'))
+                : GroupList(
+                    key: const Key('clear_server_question'),
+                    intro: l10n.replaceConfigLeavesGroups(groups.length),
+                    groups: groups,
+                  ),
+        actions: [
+          TextButton(
+            key: const Key('clear_server_cancel'),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            key: const Key('clear_server_confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(pending > 0
+                ? l10n.replaceConfigLeaveAnyway
+                : clearing
+                    ? l10n.clear
+                    : l10n.groupLeave),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    await group.leave();
+    return mounted;
+  }
+
+  /// Clearing the server while in groups leaves every one, after asking.
+  Future<bool> _clearServer() async {
+    if (!await _leaveGroupsFirst(clearing: true) || !mounted) return false;
     await context.read<BackendProvider>().clear();
     return true;
   }
@@ -123,6 +145,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case BackendUrlError.insecure:
         _snack(l10n.backendUrlInsecure, ok: false);
     }
+  }
+
+  /// Puts the public server in the field and saves it, once the consent
+  /// screen naming it was accepted — from any state, a turned-off server
+  /// included: this is the user asking for it. Groups on the current server
+  /// are left first, after asking, as a configuration link to another server
+  /// does: otherwise their device tokens would go to the public server.
+  Future<void> _useDefaultServer() async {
+    if (!await ServerConsentScreen.show(context) || !mounted) return;
+    if (!await _leaveGroupsFirst(clearing: false) || !mounted) return;
+    _backendUrlController.text = BackendProvider.defaultServer;
+    await _saveBackendUrl();
   }
 
   Future<void> _testConnection() async {
@@ -241,6 +275,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               : null,
                           child: Text(l10n.clear),
                         ),
+                        if (!backend.usesDefault)
+                          TextButton.icon(
+                            key: const Key('backend_url_use_default'),
+                            icon: const Icon(Icons.cloud_outlined),
+                            label: Text(l10n.useDefaultServer),
+                            onPressed:
+                                _testingConnection ? null : _useDefaultServer,
+                          ),
                         TextButton.icon(
                           key: const Key('config_share_open'),
                           icon: const Icon(Icons.qr_code_2),

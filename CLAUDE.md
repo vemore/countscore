@@ -5,10 +5,10 @@
 CountScore is a score-tracking app: a Flutter client (Android + web PWA) on Drift/SQLite,
 plus a FastAPI backend in `backend/` for group sharing and LLM-generated game commentary.
 
-The backend is **self-hosted by whoever uses it**, and the app ships with no URL for it: the
-connected features stay off until a user enters one in Settings → Server. Never reintroduce a
-default, and never commit a real deployment host — `--dart-define=BACKEND_URL` is a dev seed
-only, and the author's own target lives in the untracked `backend/scripts/deploy.env`.
+The backend is self-hosted, or the **public default** (`BackendProvider.defaultServer`), used
+only after a consent screen naming it; a stored URL, even empty, is never replaced. The public
+default may appear; the private deployment host, `backend/scripts/deploy.env` and secrets
+never — `--dart-define=BACKEND_URL` is a dev seed only. `.llmwiki/Security.md`.
 
 ## Read the wiki first
 

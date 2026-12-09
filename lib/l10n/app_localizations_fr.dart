@@ -631,6 +631,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre groupe a épuisé son budget d\'analyses pour ce mois-ci. Il se renouvelle au début du mois prochain.';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'Votre groupe a atteint sa limite d\'analyses de la semaine. De nouveau disponible le $date.';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'Aucun style choisi : cette partie partagée sera analysée dans le style et la langue du groupe.';
 
@@ -658,10 +663,31 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Les fonctions connectées nécessitent un serveur CountScore. Installez-en un depuis le dossier backend/ et indiquez son adresse ici. Sans serveur, aucune donnée ne quitte cet appareil.';
+      'Les fonctions connectées nécessitent un serveur CountScore : utilisez le serveur public, ou saisissez ici l\'adresse d\'un serveur que vous hébergez (dossier backend/). Sans serveur, aucune donnée ne quitte cet appareil.';
 
   @override
   String get backendNotConfigured => 'Aucun serveur configuré';
+
+  @override
+  String get serverConsentTitle => 'Utiliser le serveur public de CountScore ?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'Les groupes, la synchronisation et l\'analyse IA passent par un serveur. CountScore en propose un, public : $server, géré par le développeur de CountScore et joint via Cloudflare. Si vous acceptez, cet appareil lui envoie les parties que vous partagez ou faites analyser — noms de partie et de joueurs, scores, commentaires de manche, et pour une analyse jusqu\'à 10 parties précédentes de chaque joueur — et votre pseudo de groupe. Une analyse IA est rédigée par le fournisseur d\'IA qu\'il appelle. Rien n\'a encore été envoyé.';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'Gratuit, dans certaines limites : chaque groupe a droit à quelques analyses IA par semaine. Vous pouvez passer à votre propre serveur, ou le désactiver, à tout moment dans les Paramètres.';
+
+  @override
+  String get serverConsentAccept => 'Accepter et continuer';
+
+  @override
+  String get serverConsentDecline => 'Pas maintenant';
+
+  @override
+  String get useDefaultServer => 'Utiliser le serveur public';
 
   @override
   String get backendUrlInvalid =>
