@@ -1,10 +1,10 @@
 # Privacy Policy for CountScore
 
-**Last Updated**: November 25, 2026 (v2.15)
+**Last Updated**: December 9, 2026 (v2.16)
 
 **Effective Date**: Applies to CountScore v1.1.0 and later
 
-**Previous versions**: v2.14 (November 25, 2026), v2.12 (September 25, 2026), v2.11 (September 24, 2026), v2.10 (September 19, 2026), v2.9 (September 19, 2026), v2.8 (September 18, 2026), v2.7 and v2.6 (September 16, 2026), v2.5 (September 14, 2026), v2.4 (September 14, 2026), v2.3 (September 13, 2026), v2.2 (September 11, 2026), v2.1 and v2.0 (September 9, 2026) and v1.0 (November 9, 2025). v1.0
+**Previous versions**: v2.15 (November 25, 2026), v2.14 (November 25, 2026), v2.12 (September 25, 2026), v2.11 (September 24, 2026), v2.10 (September 19, 2026), v2.9 (September 19, 2026), v2.8 (September 18, 2026), v2.7 and v2.6 (September 16, 2026), v2.5 (September 14, 2026), v2.4 (September 14, 2026), v2.3 (September 13, 2026), v2.2 (September 11, 2026), v2.1 and v2.0 (September 9, 2026) and v1.0 (November 9, 2025). v1.0
 applies to CountScore 1.0.x — the versions currently on the Play Store. See
 [Version History](#version-history).
 
@@ -17,10 +17,12 @@ when you use our application. CountScore is developed by vemore and is available
 Google Play Store.
 
 **In short**: CountScore stores your games on your device and requires no account. It has no
-analytics, no tracking and no advertising. Out of the box it sends nothing anywhere: the app
-contains **no server address at all**. There are **two** optional features that can send data
-off your device, and both require you to first enter, in Settings → Server, the address of a
-backend **you** run:
+analytics, no tracking and no advertising. Out of the box it sends nothing anywhere. There
+are **two** optional features that can send data off your device, and both need a server:
+either one **you** run, whose address you enter in Settings → Server, or **CountScore's
+public server** (`https://countscore.vemore.fr.eu.org`), which **we** run and which the app uses
+only after you accept a screen that names it — see [The public server](#the-public-server).
+Until you do one or the other, the app makes no network request at all. The two features:
 
 - the **AI game analysis**, which runs only when you ask for one; and
 - **group sharing**, which runs only after you also create or join a group — or several, up to
@@ -78,12 +80,14 @@ in from a list of nine, and it answers in the language the app is displayed in. 
 shared with one of your groups (see [Group Sharing](#group-sharing)), the group's language and, if you
 have never picked a voice, the group's comment style apply instead.
 
-**It is switched off until you supply a server.** The app is published with no backend
-address, and none is compiled into it. Until you enter one in **Settings → Server**, the
-analysis is not offered anywhere in the interface and the app makes no network request
-whatsoever. The server you enter is one you host yourself — the source for it is in the
-`backend/` directory of the public repository. We operate no service on your behalf, and we
-receive no data from you at any point.
+**Nothing is sent until you choose a server.** On a new install the analysis is offered, but
+the first time you tap to generate one the app shows a screen naming CountScore's public
+server, saying who runs it and what would be sent; nothing is sent unless you accept. You can
+decline and instead enter the address of a server you host yourself in **Settings → Server**
+— the source for it is in the `backend/` directory of the public repository — in which case
+we receive no data from you at any point. If you had already entered an address, or cleared
+it to switch the connected features off, the app keeps your choice and never proposes the
+public server on its own.
 
 Once a server is configured, **the feature still never runs automatically.** No data is sent
 unless you open a game's analysis screen and explicitly tap the button to generate one.
@@ -113,8 +117,10 @@ recommend first names or nicknames.
 
 ### Where it is sent
 
-1. **To the backend whose address you entered** — normally a machine you own, running the
-   CountScore server software from the `backend/` directory. The connection is encrypted
+1. **To the server you chose** — either CountScore's public server, run by us (see
+   [The public server](#the-public-server)), or the backend whose address you entered,
+   normally a machine you own, running the CountScore server software from the `backend/`
+   directory. The connection is encrypted
    (HTTPS/TLS); the app accepts an unencrypted `http://` address only for a private or
    loopback address such as `192.168.1.10` or `localhost`, so that a server on your own home
    network works without a certificate. For a game you have not shared, that server
@@ -125,12 +131,13 @@ recommend first names or nicknames.
    every member can see. The game data sent with the request is not stored by this feature
    (the shared game is already on that server, see [Group Sharing](#group-sharing)).
 2. **From there to an LLM provider**, which generates the analysis text. Which one depends on
-   how *your* server is configured: **Amazon Web Services (Bedrock), Google (Gemini), or
+   how that server is configured: **Amazon Web Services (Bedrock), Google (Gemini), or
    Mistral AI**. Your data is processed by that provider under **their** terms and retention
    policy, which neither we nor this app control.
 
 Because the destination is chosen by you, the operator of that server is responsible for it.
-If you point the app at someone else's server, you are trusting that operator.
+If you point the app at someone else's server, you are trusting that operator; if you accept
+the public server, that operator is us.
 
 The generated text is returned to your device and cached locally, so an analysis is only
 generated once per game.
@@ -141,14 +148,15 @@ To prevent abuse of a paid API, the server software applies a rate limit (5 requ
 minute, 30 per hour). This inspects the requesting IP address in server memory only. It is
 not written to a database and is discarded once the time window elapses. If a request to the
 LLM provider fails, the server writes a technical error entry to its log to allow diagnosis.
-Those logs are on the server you run, not on any machine of ours.
+Those logs are on the server you chose: on your own server, not on any machine of ours; on
+the public server, on ours (see [The public server](#the-public-server)).
 
 ### Legal basis and how to avoid it entirely
 
 The processing above is carried out **on the basis of your consent**, given twice: once by
-configuring a server, and again by tapping the generate button. **If you never configure a
-server, no data can leave your device at all** — and even with one configured, nothing is
-sent until you ask. There is no way for it to be triggered by anything else in the app.
+choosing a server (accepting the public server's screen, or entering an address), and again
+by tapping the generate button. **If you never choose a server, no data can leave your device
+at all** — and even with one chosen, nothing is sent until you ask. There is no way for it to be triggered by anything else in the app.
 Clearing the server address in Settings switches the feature back off.
 
 ## Group Sharing
@@ -156,8 +164,9 @@ Clearing the server address in Settings switches the feature back off.
 Group sharing lets several devices — a family's phones, say — keep the same games and scores
 up to date with each other.
 
-**It is off until you do three things.** You must (1) enter the address of a server you host
-in **Settings → Server**; (2) create a group, or join one with an invite code someone gave
+**It is off until you do three things.** You must (1) choose a server — accept CountScore's
+public server on the screen shown the first time you create or join a group, or enter the
+address of a server you host in **Settings → Server**; (2) create a group, or join one with an invite code someone gave
 you, in **Settings → Groups**; and (3) share a game. You can be in up to five groups on the
 same server — family and friends, say — and each shared game belongs to one of them only.
 While you are in a group, new games are shared by default: the "New game" screen shows a
@@ -201,7 +210,7 @@ keep anything sensitive out of comments.
 
 ### Where it goes, and what is kept
 
-1. **To the server whose address you entered**, over HTTPS (or `http://` only on a private
+1. **To the server you chose** — the public server, or the one whose address you entered — over HTTPS (or `http://` only on a private
    or loopback address, as above), plus a WebSocket connection over the same channel that
    only tells the app when there is something new. **Unlike the analysis, the server stores
    this data**: the current state of each shared game, and a log of every change made to it,
@@ -214,7 +223,8 @@ keep anything sensitive out of comments.
    name, when it joined and when it was last seen** — so that a lost or sold phone can be
    recognised and removed.
 
-No LLM provider is involved in group sharing, and nothing is sent to us.
+No LLM provider is involved in group sharing, and nothing is sent to us unless the server you
+chose is the public one.
 
 ### Leaving, and deleting
 
@@ -229,13 +239,44 @@ No LLM provider is involved in group sharing, and nothing is sent to us.
 - **Removing another device** (Settings → Groups → that group → Devices) revokes that device's access token,
   so it can no longer read or change the group's games, and replaces the invite code, since
   that device knew it. It does not erase the games already on that device.
-- **Removing the data from the server** is done by whoever operates it — normally you. The
-  server software deletes a group and everything in it when its row is removed.
+- **Removing the data from the server** is done by whoever operates it — you, for your own
+  server; us, for the public server: write to the address above, naming the group, and we
+  delete it and everything in it. The server software deletes a group and everything in it
+  when its row is removed.
 
 ### Legal basis
 
-Consent, given by configuring a server, joining a group and sharing a game with it — and
+Consent, given by choosing a server, joining a group and sharing a game with it — and
 withdrawn by leaving that group or clearing the server address.
+
+## The public server
+
+So that the connected features work without running a server of your own, we run one at
+`https://countscore.vemore.fr.eu.org`, with the same open-source software. It is the only server the
+app knows of by itself, and the app uses it **only after you accept a screen** that names it,
+shown the first time you open a connected feature (generating an analysis, creating or
+joining a group) — or when you choose *Use the public server* in Settings → Server. Declining
+sends nothing and stores nothing. You can switch to another server, or clear the address to
+turn the connected features off, at any time in Settings → Server.
+
+- **Operator**: vemore (see [Developer Information](#developer-information)), the data
+  controller for what this server processes.
+- **What it receives**: exactly what is described in
+  [Feature One](#feature-one-ai-game-analysis) and [Group Sharing](#group-sharing) — nothing
+  else is sent to it.
+- **What it keeps**: for an unshared game's analysis, nothing; for groups, the shared games,
+  their change log, the analyses generated for them, the group's device list, and a count of
+  the group's analyses this week. These stay until the group's last device leaves and you ask
+  us to delete it, or until we close the service.
+- **Who else handles it**: the server is reached through **Cloudflare**, which proxies the
+  connection (it terminates TLS and sees your IP address and the traffic) under its own
+  privacy policy; and an analysis is written by the LLM provider the server is configured to
+  use (AWS Bedrock, Google Gemini or Mistral AI), as described above.
+- **Limits**: it is free, within limits — each group may generate a few analyses per week
+  (currently five), on top of rate limits per device and per IP address. When the limit is
+  reached the app tells you the date it resets.
+- **No guarantee of service**: it is run on a best-effort basis and may be interrupted or
+  closed; your games always stay on your device.
 
 ## Reporting an AI Commentary
 
@@ -279,12 +320,13 @@ ever sold.**
 ## Data Sharing and Third Parties
 
 Apart from the game analysis and group sharing described above, CountScore shares no data
-with anyone — and both features require you to nominate the server yourself. Group sharing
+with anyone — and both features require you to choose the server yourself, the public one
+only after accepting a screen that names it. Group sharing
 also makes shared games visible to the other devices of the group you joined.
 
-For it, the operator of the server you configured, and the LLM provider that server uses
+For it, the operator of the server you chose, and the LLM provider that server uses
 (AWS, Google or Mistral AI), process the analysis request. Where you run the server, that
-operator is you. We do not share data with analytics providers, advertisers, data brokers, or
+operator is you; for the public server it is us, with Cloudflare as its network proxy. We do not share data with analytics providers, advertisers, data brokers, or
 social networks, and we do not sell data.
 
 ### International transfers
@@ -325,8 +367,9 @@ types in the app. Deleting a game also deletes its cached analysis.
 
 **Option 3 — Uninstall**: removes all app data permanently.
 
-Because we keep no copy of your data on any server, there is nothing for us to delete on our
-side, and nothing to restore if you delete it locally. Games you shared with a group are also
+Unless you use the public server, we keep no copy of your data on any server, so there is
+nothing for us to delete on our side, and nothing to restore if you delete it locally. On the
+public server, ask us by email to delete a group's data. Games you shared with a group are also
 held by the server you configured and by the group's other devices — see
 [Leaving, and deleting](#leaving-and-deleting). For data held by an LLM provider from
 an analysis request, contact that provider under their own privacy policy.
@@ -339,9 +382,9 @@ file. Your data is not tied to any account or service.
 Users in the EEA and the UK have rights of access, rectification, erasure, restriction,
 portability and objection, and the right to withdraw consent at any time (by clearing the
 server address, leaving a group, or not using the analysis feature), as well as the right to complain to a
-supervisory authority. Since we hold no server-side copy of your data and cannot identify
-you, most of these rights are exercised
-directly on your device. To ask a question, use the contact details above.
+supervisory authority. Unless you use the public server we hold no server-side copy of your
+data and cannot identify you, so most of these rights are exercised directly on your device;
+for data on the public server, write to us. To ask a question, use the contact details above.
 
 ## Permissions
 
@@ -380,14 +423,16 @@ the app. If
 children use the app, we recommend using first names or nicknames rather than full names, or
 simply not using the analysis feature.
 
-We do not knowingly collect personal information from children. As we operate no accounts and
-run no server that receives your data, we hold no such information.
+We do not knowingly collect personal information from children. We operate no accounts, and
+the public server receives data only after the consent screen is accepted; we do not
+knowingly hold any information about children there.
 
 ## Data Retention
 
 - **On your device**: until you delete it, clear app data, or uninstall.
-- **On a server we run**: nothing, because we run none that your app talks to. On the server
-  *you* configure, the analysis of an unshared game stores no game data; IP addresses used
+- **On the public server we run**: nothing unless you accepted it; then as for any server,
+  below, until you ask us to delete a group or we close the service.
+- **On a server**: the analysis of an unshared game stores no game data; IP addresses used
   for rate limiting live in that process's memory only and are discarded when the window
   elapses. Shared games, their change log, the analyses generated for them and the group's
   device list are kept there until the operator deletes them.
@@ -399,8 +444,9 @@ run no server that receives your data, we hold no such information.
 CountScore is open-source software licensed under the MIT License, so its privacy claims can
 be independently verified. Every network request described in this policy is issued from
 `lib/services/backend_client.dart` (plus the WebSocket in `lib/services/sync/sync_stream.dart`),
-and the address they use comes from `lib/providers/backend_provider.dart`, which has no default
-value. What group sharing sends is built in `lib/services/sync/sync_store.dart`.
+and the address they use comes from `lib/providers/backend_provider.dart`, whose only built-in
+address is the public server, used only once its consent screen
+(`lib/screens/server_consent_screen.dart`) is accepted. What group sharing sends is built in `lib/services/sync/sync_store.dart`.
 
 **Source Code**: https://github.com/vemore/countscore
 
@@ -418,6 +464,13 @@ changes are announced through app updates on the Google Play Store.
 
 ### Version History
 
+- **v2.16** (December 9, 2026): CountScore now offers a **public server**, run by us at
+  `https://countscore.vemore.fr.eu.org` behind Cloudflare, so that groups, sync and the AI analysis
+  work without a server of your own. The app uses it only after you accept a screen naming
+  it; an install that already had a server address, or had cleared it, keeps its choice. New
+  recipient (us, Cloudflare, and the LLM provider of the public server) for those who accept;
+  no new category of information. Each group may generate a limited number of analyses per
+  week on it.
 - **v2.15** (November 25, 2026): One device can be in up to five groups on the same server.
   The "New game" screen offers a choice of group, starting on the one you used last; Settings
   → Groups lists your groups, each left on its own. Your one nickname is sent as it is when
@@ -517,10 +570,10 @@ changes are announced through app updates on the Google Play Store.
 ## Consent
 
 By using CountScore, you consent to this Privacy Policy. By tapping the button that generates
-an analysis, having configured a server of your own, you additionally consent to that
-game's data being transmitted to that server as described above. By joining a group and
-sharing a game, you consent to that game being stored on your server and sent to the group's
-devices as described in [Group Sharing](#group-sharing).
+an analysis, having chosen a server — your own, or the public one after accepting its screen —
+you additionally consent to that game's data being transmitted to that server as described
+above. By joining a group and sharing a game, you consent to that game being stored on that
+server and sent to the group's devices as described in [Group Sharing](#group-sharing).
 
 If you do not agree with this Privacy Policy, please do not use CountScore.
 
@@ -533,17 +586,17 @@ If you do not agree with this Privacy Policy, please do not use CountScore.
 ✅ **You control your data and can delete it anytime**
 ✅ **Open-source and auditable**
 ✅ **Free, with no hidden costs**
-✅ **No server configured by default** — the app ships with no backend address, so out of
-the box it makes no network request at all
-⚠️ **Two exceptions, both needing a server you set up yourself**:
+✅ **Nothing is sent by default** — out of the box the app makes no network request at all;
+the public server we run is used only after you accept a screen naming it
+⚠️ **Two exceptions, both needing a server you chose** — your own, or our public one:
 - tapping "generate analysis" sends that game's player names, scores and round comments to
-  **your** server and on to the LLM provider it uses (AWS, Google or Mistral); the server
+  that server and on to the LLM provider it uses (AWS, Google or Mistral); the server
   stores none of it;
 - joining a group and **sharing a game** stores that game — player names, scores, comments,
-  analysis — on **your** server, with its change history, and sends it to the group's other
+  analysis — on that server, with its change history, and sends it to the group's other
   devices.
 
-Leaving the address empty means nothing ever leaves your device.
+Declining the public server and leaving the address empty means nothing ever leaves your device.
 
 ---
 

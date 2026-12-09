@@ -2,7 +2,7 @@
 
 Complete guide for filling out the Data Safety section in Google Play Console for CountScore.
 
-**Last Updated**: November 25, 2026
+**Last Updated**: December 9, 2026
 **Applies to**: CountScore v1.1.0 and later
 **Privacy Policy**: `privacy_policy.md`, published at
 https://vemore.github.io/countscore/privacy-policy.html
@@ -31,11 +31,11 @@ https://vemore.github.io/countscore/privacy-policy.html
 
 ## Quick Summary
 
-**CountScore can collect and share game data, and only after the user has configured a server
-of their own.**
+**CountScore can collect and share game data, and only after the user has chosen a server —
+their own, or the developer's public one after accepting a screen that names it.**
 
 Everything the app does by default — creating games, entering scores, viewing statistics — is
-local to the device. Two optional features use the server the user configures:
+local to the device. Two optional features use the server the user chose:
 
 - the **AI game analysis** sends one game's player names, scores and round comments to that
   backend, which forwards them to an LLM provider to generate the analysis text. Nothing is
@@ -47,10 +47,17 @@ local to the device. Two optional features use the server the user configures:
   a random identifier and access token — which is why **Device or other IDs** is one of the
   three declared data types, even though no hardware or advertising identifier is ever read.
 
-**The app ships with no backend address.** There is no default and none is compiled in: the
-user enters one in Settings → Server, pointing at a server they host themselves from the
-public `backend/` sources. Until they do, the feature is not offered and the app makes no
-network request at all. The developer operates no service that the published app talks to.
+**The app offers one server address, and uses it only after consent (since 2026-12-09).**
+The public instance `https://countscore.vemore.fr.eu.org`, run by the developer behind Cloudflare,
+is compiled in as a default, but nothing is sent to it until the user opens a connected
+feature (an analysis, creating or joining a group) and accepts a screen that names it, its
+operator and what is sent. A decline stores nothing and sends nothing. The user can instead
+enter, in Settings → Server, a server they host themselves from the public `backend/` sources;
+an install that already stores an address, or cleared it, keeps its choice and is never moved
+to the default. Until a server is chosen, the app makes no network request at all. **The
+Console answers do not change**: the three data types were already declared collected and
+shared, optional, for App functionality. Only the prose below that said "no server address"
+or "we operate no server" changed.
 
 The declaration is still made, because the *binary is capable* of the transfer and the form
 describes capability rather than the default — see below.
@@ -264,12 +271,13 @@ release manifest, because release signing needs the gitignored `android/key.prop
 
 **Answer**: ✅ **Yes**
 
-**Explanation**: When the user has configured a backend server of their own, (a) explicitly
+**Explanation**: When the user has chosen a backend server — their own, or the developer's
+public one after accepting its consent screen — (a) explicitly
 requesting an analysis transmits that game's player names, scores and round comments to
 that server and on to an LLM provider, and (b) joining a group and sharing a game uploads that
 game — player names, scores, comments, analysis — to that server, which stores it and serves it
-to the group's other devices. No server is configured by default, so a user who never sets one
-up transmits nothing. Unshared games stay on the device.
+to the group's other devices. No server is used by default, so a user who never chooses one
+transmits nothing. Unshared games stay on the device.
 
 ---
 
@@ -387,10 +395,11 @@ permission the app declares — see [Check Before Submitting](#check-before-subm
 
 **Justification**:
 "The INTERNET permission is used for two optional features, both against a server the user
-configures themselves: generating a written analysis of a completed game on request, and
-synchronising the games the user chooses to share with a group of their own devices while the
-app is open. The app ships with no server address, so the permission goes unused until the user
-supplies one. No telemetry, analytics or advertising traffic occurs."
+chooses — their own, or the developer's public server after accepting a screen that names it:
+generating a written analysis of a completed game on request, and synchronising the games the
+user chooses to share with a group of their own devices while the app is open. The permission
+goes unused until the user chooses a server. No telemetry, analytics or advertising traffic
+occurs."
 
 ### 2. WAKE_LOCK
 
@@ -476,12 +485,13 @@ no penalty while under-declaring does.
 **A**: Then nothing is transmitted. That is why both data types are declared **Optional**. The
 declaration describes what the app *can* do, not what every user does.
 
-### Q: "The app has no server address at all. Why declare anything?"
+### Q: "Nothing is sent before the consent screen. Why declare anything?"
 
-**A**: Same reasoning. The shipped binary contains a code path that transmits player names as
-soon as a URL is entered in Settings → Server, and a reviewer can enter one. Capability is
-what the form asks about. The absence of a default is a privacy improvement to state in the
-explanations, not a reason to answer "no data collected".
+**A**: Same reasoning. The shipped binary transmits player names as soon as the public server
+is accepted or a URL is entered in Settings → Server, and a reviewer can do either. Capability
+is what the form asks about. Consent before the first request is a privacy measure to state in
+the explanations, not a reason to answer "no data collected". (Until 2026-12-09 this question
+read "The app has no server address at all"; it now has one, the developer's public server.)
 
 ### Q: "What about the group sharing and sync endpoints in the backend?"
 
@@ -508,22 +518,24 @@ Thank you for reviewing CountScore. Our data handling is as follows:
    device using SQLite and SharedPreferences, unless the user shares a game with a
    group (point 6).
 2. One optional feature ("AI game analysis") transmits a single game's player names,
-   scores and round comments over HTTPS to a backend server. The app ships with no
-   server address and none is compiled into it: the user must first enter the address
-   of a server they host themselves (the server source is in the backend/ directory of
-   the public repository). The backend forwards the payload to a large language model
-   provider to generate an analysis text. This occurs only when a server has been
-   configured and the user explicitly taps the generate button.
-3. That backend stores none of this data; it is stateless for this endpoint. We operate
-   no server that the published app communicates with.
+   scores and round comments over HTTPS to a backend server: either our public server
+   (https://countscore.vemore.fr.eu.org, behind Cloudflare), used only after the user accepts a
+   screen that names it, or a server the user hosts themselves (the server source is in
+   the backend/ directory of the public repository) and enters in Settings. The backend
+   forwards the payload to a large language model provider to generate an analysis text.
+   This occurs only when a server has been chosen and the user explicitly taps the
+   generate button.
+3. The backend stores none of this data; it is stateless for this endpoint. Our public
+   server is the only one the app knows of by itself, and it receives nothing before the
+   consent screen is accepted.
 4. We use no analytics, advertising or tracking SDKs, and collect no hardware or
    advertising identifiers.
 5. The app is open source and can be audited at:
    https://github.com/vemore/countscore
    The network request in question is in lib/services/backend_client.dart, and the
-   address it uses comes from lib/providers/backend_provider.dart, which has no
-   default value.
-6. Optional group sharing: after configuring that same self-hosted server and creating
+   address it uses comes from lib/providers/backend_provider.dart, whose only built-in
+   value is the public server, used after lib/screens/server_consent_screen.dart.
+6. Optional group sharing: after choosing that same server and creating
    or joining a group, the user can share games. A shared game's name, player names,
    scores, round comments, end date and analysis are stored on that server and synchronised
    to the group's other devices, with a random per-installation identifier and access token.
@@ -589,8 +601,8 @@ DATA SAFETY QUICK REFERENCE — CountScore v1.1.0+
 
 Q: Collect or share data?        A: YES (optional: user-initiated analysis, and
                                     games the user shares with a group; only to a
-                                    server the user configures; no server address
-                                    ships with the app)
+                                    server the user chose — their own, or ours
+                                    after a consent screen naming it)
 Q: Data encrypted in transit?    A: YES (HTTPS/TLS; http:// accepted only for a
                                     private/loopback host, i.e. the user's own LAN)
 Q: Data deletion available?      A: YES
