@@ -46,13 +46,14 @@ void main() async {
   final themeMode = await ThemeProvider.load();
   // Same reasoning for the backend URL: the ZapZap entry in the game menu must
   // not appear and then vanish once preferences have loaded.
-  final backendUrl = await BackendProvider.load();
+  final backend = await BackendProvider.load();
   // Starts the "installed for at least a week" clock. Cheap: it writes only on
   // the very first launch, and preferences are already in memory by now.
   await ReviewPromptService.instance.recordFirstLaunch();
   runApp(MyApp(
     initialThemeMode: themeMode,
-    initialBackendUrl: backendUrl,
+    initialBackendUrl: backend.url,
+    offersDefaultServer: backend.offersDefault,
     joinLinks: joinLinks,
   ));
 }
@@ -62,11 +63,16 @@ class MyApp extends StatelessWidget {
     super.key,
     required this.initialThemeMode,
     this.initialBackendUrl,
+    this.offersDefaultServer = false,
     this.joinLinks,
   });
 
   final ThemeMode initialThemeMode;
   final String? initialBackendUrl;
+
+  /// Nothing is stored: the connected features show, behind the consent screen
+  /// that names [BackendProvider.defaultServer].
+  final bool offersDefaultServer;
 
   /// The configuration links received; none are opened without it.
   final JoinLinkInbox? joinLinks;
@@ -84,7 +90,10 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider(create: (_) => ThemeProvider(initialThemeMode)),
         ChangeNotifierProvider(
-          create: (_) => BackendProvider(initialBackendUrl),
+          create: (_) => BackendProvider(
+            initialBackendUrl,
+            offersDefault: offersDefaultServer,
+          ),
         ),
         // Sync runs only while a server is configured *and* this device is in a
         // group; the proxy hands it every change of server URL.

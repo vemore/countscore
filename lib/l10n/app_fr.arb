@@ -1033,6 +1033,16 @@
   "@analysisErrorGroupBudget": {
     "description": "Analysis failure when the game is shared and the server answers 409: the group has spent its monthly LLM budget. Says when it comes back rather than showing an HTTP code"
   },
+  "analysisErrorWeeklyLimit": "Votre groupe a atteint sa limite d'analyses de la semaine. De nouveau disponible le {date}.",
+  "@analysisErrorWeeklyLimit": {
+    "description": "Analysis failure when the server answers 402: the group has used its analyses for this week. {date} is the day the next week starts, already formatted for the locale",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "14 décembre 2026"
+      }
+    }
+  },
   "analysisStyleGroupDefault": "Aucun style choisi : cette partie partagée sera analysée dans le style et la langue du groupe.",
   "@analysisStyleGroupDefault": {
     "description": "Hint under the voice chips of a shared game's analysis when the user has never picked a voice: the server then uses the group's comment style and language (Settings → Group)"
@@ -1094,6 +1104,36 @@
   "backendNotConfigured": "Aucun serveur configuré",
   "@backendNotConfigured": {
     "description": "Shown under the field when no backend URL is set"
+  },
+  "serverConsentTitle": "Utiliser le serveur public de CountScore ?",
+  "@serverConsentTitle": {
+    "description": "Title of the consent screen shown before the app first talks to CountScore's public default server"
+  },
+  "serverConsentBody": "Les groupes, la synchronisation et l'analyse IA passent par un serveur. CountScore en propose un, public : {server}. Si vous acceptez, cet appareil lui envoie les parties que vous partagez ou faites analyser — noms de partie et de joueurs, scores, commentaires de manche — et votre pseudo de groupe. Le serveur est géré par le développeur de CountScore ; une analyse IA est rédigée par le fournisseur d'IA qu'il appelle. Rien n'a encore été envoyé.",
+  "@serverConsentBody": {
+    "description": "Consent screen: what the public default server is, who runs it, what this device sends it and that nothing has been sent yet. {server} is the server's address",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "countscore.vemore.fr.eu.org"
+      }
+    }
+  },
+  "serverConsentLimits": "Gratuit, dans certaines limites : chaque groupe a droit à quelques analyses IA par semaine. Vous pouvez passer à votre propre serveur, ou le désactiver, à tout moment dans les Paramètres.",
+  "@serverConsentLimits": {
+    "description": "Consent screen: the public server is free with a weekly analysis limit per group, and can be replaced or turned off in Settings"
+  },
+  "serverConsentAccept": "Accepter et continuer",
+  "@serverConsentAccept": {
+    "description": "Consent screen button: store the public server and continue to the feature that asked"
+  },
+  "serverConsentDecline": "Pas maintenant",
+  "@serverConsentDecline": {
+    "description": "Consent screen button: close it, nothing stored, nothing sent"
+  },
+  "useDefaultServer": "Utiliser le serveur public",
+  "@useDefaultServer": {
+    "description": "Settings → Server button: opens the consent screen for the public default server"
   },
   "backendUrlInvalid": "Adresse invalide. Saisissez une URL complète, par exemple https://countscore.example.com",
   "@backendUrlInvalid": {

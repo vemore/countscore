@@ -631,6 +631,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nhóm của bạn đã hết ngân sách phân tích cho tháng này. Nó sẽ được cấp lại vào đầu tháng sau.';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'Nhóm của bạn đã đạt giới hạn phân tích hằng tuần. Có thể dùng lại vào $date.';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'Chưa chọn phong cách: trò chơi chia sẻ này được phân tích theo phong cách và ngôn ngữ của nhóm.';
 
@@ -662,6 +667,27 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get backendNotConfigured => 'Chưa cấu hình máy chủ';
+
+  @override
+  String get serverConsentTitle => 'Dùng máy chủ công khai của CountScore?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'Nhóm, đồng bộ và phân tích AI hoạt động qua một máy chủ. CountScore cung cấp một máy chủ công khai: $server. Nếu bạn đồng ý, thiết bị này sẽ gửi đến đó các ván chơi bạn chia sẻ hoặc yêu cầu phân tích — tên ván chơi và người chơi, điểm số, ghi chú từng vòng — cùng biệt danh nhóm của bạn. Máy chủ do nhà phát triển CountScore vận hành; bài phân tích AI do nhà cung cấp AI mà máy chủ gọi đến viết. Chưa có gì được gửi đi.';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'Miễn phí, có giới hạn: mỗi nhóm có một vài lượt phân tích AI mỗi tuần. Bạn có thể chuyển sang máy chủ riêng hoặc tắt nó bất cứ lúc nào trong Cài đặt.';
+
+  @override
+  String get serverConsentAccept => 'Đồng ý và tiếp tục';
+
+  @override
+  String get serverConsentDecline => 'Để sau';
+
+  @override
+  String get useDefaultServer => 'Dùng máy chủ công khai';
 
   @override
   String get backendUrlInvalid =>

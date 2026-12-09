@@ -628,6 +628,11 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کے گروپ نے اس ماہ کا تجزیہ بجٹ استعمال کر لیا ہے۔ یہ اگلے مہینے کی شروعات میں نئے سرے سے شروع ہوتا ہے۔';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'آپ کے گروپ نے اس ہفتے کی تجزیوں کی حد پوری کر لی ہے۔ $date کو دوبارہ دستیاب ہوگا۔';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'کوئی انداز منتخب نہیں: یہ مشترکہ گیم گروپ کے انداز اور زبان میں تجزیہ ہے۔';
 
@@ -659,6 +664,27 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get backendNotConfigured => 'کوئی سرور کنفیگ نہیں ہے';
+
+  @override
+  String get serverConsentTitle => 'کیا CountScore کا عوامی سرور استعمال کریں؟';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'گروپس، ہم آہنگی اور AI تجزیہ ایک سرور کے ذریعے چلتے ہیں۔ CountScore ایک عوامی سرور فراہم کرتا ہے: $server۔ اگر آپ قبول کریں تو یہ آلہ وہ کھیل جو آپ شیئر کرتے ہیں یا جن کا تجزیہ کرواتے ہیں — کھیل اور کھلاڑیوں کے نام، اسکور، راؤنڈ کے تبصرے — اور گروپ میں آپ کا عرفی نام اس سرور کو بھیجے گا۔ سرور CountScore کا ڈویلپر چلاتا ہے؛ AI تجزیہ وہ AI فراہم کنندہ لکھتا ہے جسے سرور کال کرتا ہے۔ ابھی تک کچھ نہیں بھیجا گیا۔';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'مفت، کچھ حدود کے ساتھ: ہر گروپ کو ہفتے میں چند AI تجزیے ملتے ہیں۔ آپ کسی بھی وقت ترتیبات میں اپنے سرور پر جا سکتے ہیں یا اسے بند کر سکتے ہیں۔';
+
+  @override
+  String get serverConsentAccept => 'قبول کریں اور جاری رکھیں';
+
+  @override
+  String get serverConsentDecline => 'ابھی نہیں';
+
+  @override
+  String get useDefaultServer => 'عوامی سرور استعمال کریں';
 
   @override
   String get backendUrlInvalid =>

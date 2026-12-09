@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # default budget — an owner may lower it but not raise it.
     max_budget_cents: int | None = None
     comment_memory_size: int = 5
+    # Analyses a group may generate per week (Monday 00:00 UTC), on top of the per-device
+    # rate limits and the monthly budget. Unset: no cap — the default for a self-hosted
+    # backend. The public instance the app offers sets it, being shared by every group.
+    group_analyses_per_week: int | None = None
 
     # LLM provider for the ZapZap analysis endpoint: bedrock | gemini | mistral
     llm_provider: str = "bedrock"
@@ -135,11 +139,19 @@ class Settings(BaseSettings):
                 ipaddress.ip_network(r.strip(), strict=False)  # ValueError names the bad one
         return v
 
-    @field_validator("max_budget_cents", mode="before")
+    @field_validator("max_budget_cents", "group_analyses_per_week", mode="before")
     @classmethod
-    def _empty_budget_ceiling_is_unset(cls, v: object) -> object:
-        # docker-compose.prod.yml passes ${MAX_BUDGET_CENTS:-}, an empty string when unset.
+    def _empty_is_unset(cls, v: object) -> object:
+        # docker-compose.prod.yml passes ${MAX_BUDGET_CENTS:-} and ${GROUP_ANALYSES_PER_WEEK:-},
+        # an empty string when unset.
         return None if v == "" else v
+
+    @field_validator("group_analyses_per_week")
+    @classmethod
+    def _check_weekly_cap(cls, v: int | None) -> int | None:
+        if v is not None and v < 1:
+            raise ValueError("GROUP_ANALYSES_PER_WEEK must be at least 1, or unset for no cap")
+        return v
 
     @field_validator("cors_origins")
     @classmethod

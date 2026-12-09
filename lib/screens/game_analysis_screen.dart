@@ -21,6 +21,7 @@ import '../services/backend_client.dart';
 import '../services/commentary_report.dart';
 import '../services/drift/database.dart';
 import '../widgets/share_result_button.dart';
+import 'server_consent_screen.dart';
 import 'settings_screen.dart';
 
 class GameAnalysisScreen extends StatefulWidget {
@@ -142,6 +143,9 @@ class _GameAnalysisScreenState extends State<GameAnalysisScreen> {
   }
 
   Future<void> _generate() async {
+    // Offered the public server, nothing leaves the device before its consent
+    // screen is accepted; a server the user turned off is not asked about.
+    if (!await ensureServer(context) || !mounted) return;
     final gameProvider = context.read<GameProvider>();
     final gameTypeProvider = context.read<GameTypeProvider>();
     final baseUrl = context.read<BackendProvider>().baseUrl;
@@ -277,6 +281,11 @@ class _GameAnalysisScreenState extends State<GameAnalysisScreen> {
       _reportFailure(switch (e.statusCode) {
         503 => l10n.analysisErrorUnavailable,
         409 => l10n.analysisErrorGroupBudget,
+        // 402: the group's analyses for the week are spent (a public server's
+        // cap); the server says when the next week starts.
+        BackendException.weeklyLimitStatus when e.weeklyLimitResetsAt != null =>
+          l10n.analysisErrorWeeklyLimit(DateFormat.yMMMMd(l10n.localeName)
+              .format(e.weeklyLimitResetsAt!.toLocal())),
         _ => l10n.analysisErrorStatus(e.statusCode),
       });
     } catch (e) {
@@ -428,7 +437,7 @@ class _GameAnalysisScreenState extends State<GameAnalysisScreen> {
     final hasContent = _analysisText != null;
     // A cached analysis stays readable with no server configured — it is local
     // data. Only generating it needs one.
-    final canGenerate = context.watch<BackendProvider>().isConfigured;
+    final canGenerate = context.watch<BackendProvider>().canConnect;
 
     return Scaffold(
       appBar: AppBar(

@@ -630,6 +630,11 @@ class AppLocalizationsBn extends AppLocalizations {
       'আপনার গ্রুপ এই মাসের জন্য তার বিশ্লেষণ বাজেট ব্যয় করেছে। এটি পরের মাসের শুরুতে নবায়িত হয়।';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'আপনার গ্রুপ এই সপ্তাহের বিশ্লেষণের সীমায় পৌঁছেছে। $date তারিখে আবার পাওয়া যাবে।';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'কোন শৈলী নির্বাচিত নয়: এই ভাগ করা খেলা গ্রুপের শৈলী এবং ভাষায় বিশ্লেষণ করা হয়।';
 
@@ -661,6 +666,28 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get backendNotConfigured => 'কোন সার্ভার কনফিগার করা হয়নি';
+
+  @override
+  String get serverConsentTitle =>
+      'CountScore-এর পাবলিক সার্ভার ব্যবহার করবেন?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'গ্রুপ, সিঙ্ক এবং AI বিশ্লেষণ একটি সার্ভারের মাধ্যমে চলে। CountScore একটি পাবলিক সার্ভার দেয়: $server। আপনি সম্মত হলে এই ডিভাইস আপনার শেয়ার করা বা বিশ্লেষণ করানো খেলাগুলো — খেলা ও খেলোয়াড়দের নাম, স্কোর, রাউন্ডের মন্তব্য — এবং গ্রুপে আপনার ডাকনাম ওই সার্ভারে পাঠাবে। সার্ভারটি CountScore-এর ডেভেলপার পরিচালনা করেন; AI বিশ্লেষণ লেখে সার্ভার যে AI প্রদানকারীকে ডাকে সেটি। এখনও কিছুই পাঠানো হয়নি।';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'বিনামূল্যে, তবে সীমা আছে: প্রতিটি গ্রুপ সপ্তাহে কয়েকটি AI বিশ্লেষণ পায়। আপনি যেকোনো সময় সেটিংসে গিয়ে নিজের সার্ভারে যেতে বা এটি বন্ধ করতে পারেন।';
+
+  @override
+  String get serverConsentAccept => 'সম্মত হয়ে চালিয়ে যান';
+
+  @override
+  String get serverConsentDecline => 'এখন নয়';
+
+  @override
+  String get useDefaultServer => 'পাবলিক সার্ভার ব্যবহার করুন';
 
   @override
   String get backendUrlInvalid =>

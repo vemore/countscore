@@ -384,6 +384,7 @@
   "analysisErrorStatus": "Failed to generate analysis (HTTP {status})",
   "analysisErrorUnavailable": "The analysis server is temporarily unavailable. Try again later.",
   "analysisErrorGroupBudget": "Your group has used up its analysis budget for this month. It renews at the start of next month.",
+  "analysisErrorWeeklyLimit": "Your group has reached its weekly analysis limit. Available again on {date}.",
   "analysisStyleGroupDefault": "No style picked: this shared game is analysed in the group's style and language.",
   "@analysisError": {
     "description": "Error message when LLM call fails"
@@ -409,6 +410,12 @@
   "backendUrlHint": "https://countscore.example.com",
   "backendUrlDescription": "Connected features need a CountScore server. Install one from the backend/ folder and enter its address here. With no server, no data ever leaves this device.",
   "backendNotConfigured": "No server configured",
+  "serverConsentTitle": "Use CountScore's public server?",
+  "serverConsentBody": "Groups, sync and AI analysis go through a server. CountScore offers a public one: {server}. If you accept, this device sends it the games you share or have analysed — game and player names, scores, round comments — and your group nickname. The server is run by CountScore's developer; an AI analysis is written by the AI provider it calls. Nothing has been sent yet.",
+  "serverConsentLimits": "Free, within limits: each group gets a few AI analyses per week. You can switch to your own server, or turn it off, at any time in Settings.",
+  "serverConsentAccept": "Accept and continue",
+  "serverConsentDecline": "Not now",
+  "useDefaultServer": "Use the public server",
   "backendUrlInvalid": "Invalid address. Enter a full URL, for example https://countscore.example.com",
   "backendUrlInsecure": "http:// is only accepted on a local network. Use https:// for a public server.",
   "testConnection": "Test connection",

@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/backend_provider.dart';
 import '../providers/group_provider.dart';
 import '../screens/group_settings_screen.dart';
+import '../screens/server_consent_screen.dart';
 import '../utils/group_label.dart';
 import 'config_share_sheet.dart';
 import 'group_devices_sheet.dart';
@@ -127,7 +128,19 @@ class _GroupSettingsSectionState extends State<GroupSettingsSection> {
     await _run(() => action(values.last, held ?? values.first), done: done);
   }
 
-  Future<void> _create(GroupProvider group) {
+  /// The server Create and Join need: the configured one, or the public one
+  /// once its consent screen is accepted. The group provider is handed the new
+  /// URL here rather than on the provider tree's next rebuild, which the dialog
+  /// that follows would otherwise race.
+  Future<bool> _ensureServer(GroupProvider group) async {
+    if (!await ensureServer(context) || !mounted) return false;
+    await group.updateBackend(context.read<BackendProvider>().baseUrl);
+    return mounted;
+  }
+
+  Future<void> _create(GroupProvider group) async {
+    if (!await _ensureServer(group)) return;
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     // The creator owns the group, and nothing on screen says so otherwise: the one
     // line that follows is where the user learns the role lives on this device and
@@ -147,7 +160,9 @@ class _GroupSettingsSectionState extends State<GroupSettingsSection> {
     );
   }
 
-  Future<void> _join(GroupProvider group) {
+  Future<void> _join(GroupProvider group) async {
+    if (!await _ensureServer(group)) return;
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     return _withNickname(
       group,
@@ -214,7 +229,9 @@ class _GroupSettingsSectionState extends State<GroupSettingsSection> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final configured = context.watch<BackendProvider>().isConfigured;
+    // Offered the public server, Create and Join show: they ask for consent
+    // before anything is sent (`_ensureServer`).
+    final configured = context.watch<BackendProvider>().canConnect;
     final group = context.watch<GroupProvider>();
     final groups = group.memberships;
 

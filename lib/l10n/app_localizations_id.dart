@@ -628,6 +628,11 @@ class AppLocalizationsId extends AppLocalizations {
       'Grup Anda telah menghabiskan anggaran analisis bulan ini. Akan diperbaharui di awal bulan depan.';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'Grup Anda telah mencapai batas analisis mingguan. Tersedia lagi pada $date.';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'Tidak ada gaya dipilih: permainan bersama ini dianalisis dalam gaya dan bahasa grup.';
 
@@ -659,6 +664,27 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get backendNotConfigured => 'Tidak ada server yang dikonfigurasi';
+
+  @override
+  String get serverConsentTitle => 'Gunakan server publik CountScore?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'Grup, sinkronisasi, dan analisis AI berjalan melalui server. CountScore menyediakan server publik: $server. Jika Anda setuju, perangkat ini mengirimkan permainan yang Anda bagikan atau minta dianalisis — nama permainan dan pemain, skor, komentar ronde — serta nama panggilan grup Anda ke server tersebut. Server dikelola oleh pengembang CountScore; analisis AI ditulis oleh penyedia AI yang dipanggilnya. Belum ada yang dikirim.';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'Gratis, dengan batas: setiap grup mendapat beberapa analisis AI per minggu. Anda dapat beralih ke server sendiri, atau mematikannya, kapan saja di Pengaturan.';
+
+  @override
+  String get serverConsentAccept => 'Setuju dan lanjutkan';
+
+  @override
+  String get serverConsentDecline => 'Nanti saja';
+
+  @override
+  String get useDefaultServer => 'Gunakan server publik';
 
   @override
   String get backendUrlInvalid =>

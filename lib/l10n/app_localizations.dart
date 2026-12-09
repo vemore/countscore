@@ -1231,6 +1231,12 @@ abstract class AppLocalizations {
   /// **'Votre groupe a épuisé son budget d\'analyses pour ce mois-ci. Il se renouvelle au début du mois prochain.'**
   String get analysisErrorGroupBudget;
 
+  /// Analysis failure when the server answers 402: the group has used its analyses for this week. {date} is the day the next week starts, already formatted for the locale
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre groupe a atteint sa limite d\'analyses de la semaine. De nouveau disponible le {date}.'**
+  String analysisErrorWeeklyLimit(String date);
+
   /// Hint under the voice chips of a shared game's analysis when the user has never picked a voice: the server then uses the group's comment style and language (Settings → Group)
   ///
   /// In fr, this message translates to:
@@ -1284,6 +1290,42 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Aucun serveur configuré'**
   String get backendNotConfigured;
+
+  /// Title of the consent screen shown before the app first talks to CountScore's public default server
+  ///
+  /// In fr, this message translates to:
+  /// **'Utiliser le serveur public de CountScore ?'**
+  String get serverConsentTitle;
+
+  /// Consent screen: what the public default server is, who runs it, what this device sends it and that nothing has been sent yet. {server} is the server's address
+  ///
+  /// In fr, this message translates to:
+  /// **'Les groupes, la synchronisation et l\'analyse IA passent par un serveur. CountScore en propose un, public : {server}. Si vous acceptez, cet appareil lui envoie les parties que vous partagez ou faites analyser — noms de partie et de joueurs, scores, commentaires de manche — et votre pseudo de groupe. Le serveur est géré par le développeur de CountScore ; une analyse IA est rédigée par le fournisseur d\'IA qu\'il appelle. Rien n\'a encore été envoyé.'**
+  String serverConsentBody(String server);
+
+  /// Consent screen: the public server is free with a weekly analysis limit per group, and can be replaced or turned off in Settings
+  ///
+  /// In fr, this message translates to:
+  /// **'Gratuit, dans certaines limites : chaque groupe a droit à quelques analyses IA par semaine. Vous pouvez passer à votre propre serveur, ou le désactiver, à tout moment dans les Paramètres.'**
+  String get serverConsentLimits;
+
+  /// Consent screen button: store the public server and continue to the feature that asked
+  ///
+  /// In fr, this message translates to:
+  /// **'Accepter et continuer'**
+  String get serverConsentAccept;
+
+  /// Consent screen button: close it, nothing stored, nothing sent
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas maintenant'**
+  String get serverConsentDecline;
+
+  /// Settings → Server button: opens the consent screen for the public default server
+  ///
+  /// In fr, this message translates to:
+  /// **'Utiliser le serveur public'**
+  String get useDefaultServer;
 
   /// Validation error for a URL that is not a usable http(s) address
   ///

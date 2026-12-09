@@ -10,6 +10,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,6 +31,7 @@ const _groupId = '11111111-1111-4111-8111-111111111111';
 const _deviceToken = '33333333333343338333333333333333.secret';
 const _gameUuid = '44444444-4444-4444-8444-444444444444';
 const _groupPath = '/groups/me/games/$_gameUuid/comments';
+const _weekResetsAt = '2026-12-14T00:00:00+00:00';
 
 class _FakeAnalysisRepository implements GameAnalysisRepository {
   GameAnalysis? _stored;
@@ -97,9 +99,21 @@ class _Server {
         ),
       '/sync/pull' => (200, {'deltas': [], 'server_seq_max': 0, 'has_more': false}),
       '/sync/push' => (200, {'results': []}),
-      _groupPath => groupStatus == 201
-          ? (201, {'content': 'Analyse du groupe.', 'model': 'gemini-2.5-flash'})
-          : (groupStatus, {'detail': 'monthly budget exhausted (100/100¢)'}),
+      _groupPath => switch (groupStatus) {
+          201 => (201, {'content': 'Analyse du groupe.', 'model': 'gemini-2.5-flash'}),
+          // GROUP_ANALYSES_PER_WEEK spent: backend/app/routes/comments.py.
+          402 => (
+              402,
+              {
+                'detail': {
+                  'code': 'weekly_analysis_limit',
+                  'limit': 5,
+                  'resets_at': _weekResetsAt,
+                }
+              }
+            ),
+          _ => (groupStatus, {'detail': 'monthly budget exhausted (100/100¢)'}),
+        },
       '/comments/game-analysis' => (200, {'content': 'Analyse sans groupe.', 'model': 'm'}),
       _ => (200, <String, dynamic>{}),
     };
@@ -248,6 +262,28 @@ void main() {
     expect(find.textContaining('HTTP'), findsNothing);
     expect(find.textContaining('budget exhausted'), findsNothing);
     // Not quietly sent to the unbudgeted endpoint instead.
+    expect(server.at('/comments/game-analysis'), isEmpty);
+
+    await _dispose(tester, group);
+  });
+
+  testWidgets('a group past its weekly cap is told when analyses come back', (tester) async {
+    final server = _Server(groupStatus: 402);
+    final group = (await tester.runAsync(() => _joined(server)))!;
+    await _pump(tester, server, group, _game(groupId: _groupId, uuid: _gameUuid));
+    await _settle(tester);
+
+    await _generate(tester);
+
+    // The day the server's week starts over, as this device's calendar has it.
+    final day = DateFormat.yMMMMd('en').format(DateTime.parse(_weekResetsAt).toLocal());
+    expect(
+      find.text('Your group has reached its weekly analysis limit. Available again on $day.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('HTTP'), findsNothing);
+    expect(find.textContaining('weekly_analysis_limit'), findsNothing);
+    // Not quietly sent to the uncapped endpoint instead.
     expect(server.at('/comments/game-analysis'), isEmpty);
 
     await _dispose(tester, group);

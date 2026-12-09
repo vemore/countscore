@@ -29,19 +29,19 @@ Load this file first. Then read only the pages your task touches.
 
 | Page | Summary | Updated |
 |---|---|---|
-| [[Architecture]] | The three evolution axes, target topology, milestone status | 2026-09-19 |
+| [[Architecture]] | The three evolution axes, target topology, milestone status | 2026-12-09 |
 | [[KnownLimits]] | What is deliberately deferred, and what is simply missing | 2026-11-25 |
 
 ## Mobile (Flutter)
 
 | Page | Summary | Updated |
 |---|---|---|
-| [[MobileApp]] | `lib/` layout, providers, screens, widgets, services and `utils/`, the compact landscape layout, the dynamic-icon constraint | 2026-11-25 |
+| [[MobileApp]] | `lib/` layout, providers, screens, widgets, services and `utils/`, the compact landscape layout, the dynamic-icon constraint | 2026-12-09 |
 | [[DataLayer]] | Drift owns runtime CRUD; sqflite survives as a bootstrap migrator | 2026-11-25 |
 | [[Schema]] | Schema v24: the thirteen tables, `builtin_key` and its unique index, `max_rounds`, per-group sync bookkeeping, a live-only membership index, tombstones, the migration chain | 2026-11-25 |
 | [[ConfigShare]] | The configuration QR: the `#/join` link and its parser, the PWA base, the replace dialog, what opens a link (PWA route, Android deep link) | 2026-11-25 |
 | [[MultiGroup]] | Up to five groups per device: sessions, one server and nickname, worst status, the Groups list, create selector, group badge | 2026-11-25 |
-| [[I18n]] | 20 languages × 473 keys, French template, English fallback, localized built-in names and their sort key, the ARB checks, rules as assets | 2026-11-25 |
+| [[I18n]] | 20 languages × 480 keys, French template, English fallback, localized built-in names and their sort key, the ARB checks, rules as assets | 2026-12-09 |
 | [[Web]] | PWA: sqlite3.wasm on IndexedDB and its flush, committed binaries, `kIsWeb` guards, the CSP, self-hosted fonts, the service worker, GitHub Pages | 2026-11-17 |
 
 ## Backend (FastAPI)
@@ -49,9 +49,9 @@ Load this file first. Then read only the pages your task touches.
 | Page | Summary | Updated |
 |---|---|---|
 | [[Backend]] | Stack, module layout, settings, device-token auth | 2026-09-14 |
-| [[Api]] | Every endpoint, its auth requirement and its failure modes | 2026-11-25 |
+| [[Api]] | Every endpoint, its auth requirement and its failure modes | 2026-12-09 |
 | [[Sync]] | Delta-log + row-level LWW, dedup and `lamport_reused`, the Flutter client (per-group queue and credentials, import reconciliation, restored own deltas), null rules, group owner, WebSocket | 2026-11-25 |
-| [[LlmProviders]] | The analysis prompt — nine voices, twenty languages, the game-type registry — the pluggable provider factory, the separate Claude path, the report control | 2026-11-17 |
+| [[LlmProviders]] | The analysis prompt — nine voices, twenty languages, the game-type registry — the pluggable provider factory, the separate Claude path, the report control | 2026-12-09 |
 
 ## Operations
 

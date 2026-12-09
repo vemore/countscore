@@ -316,7 +316,9 @@ class _GameBoardScreenState extends State<GameBoardScreen> {
               // Every game type is analysable: the rules of the game travel in
               // the payload, so a type the user invented reads as well as a
               // seeded one.
-              final canAnalyse = context.watch<BackendProvider>().isConfigured ||
+              // Offered the public server, the entry shows too: the analysis
+              // screen asks for consent before generating anything.
+              final canAnalyse = context.watch<BackendProvider>().canConnect ||
                   _hasCachedAnalysis;
               final group = context.watch<GroupProvider>();
               final canShare = group.isJoined &&

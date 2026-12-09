@@ -2,7 +2,7 @@
 
 > Scope: both LLM paths — Claude for short comments, a pluggable provider for the game
 > analysis. Related: [[Api]] · [[Backend]] · [[Security]] · [[MobileApp]] · [[Deployment]]
-> Updated: 2026-11-17
+> Updated: 2026-12-09
 
 ## Facts
 
@@ -150,22 +150,36 @@ seeded one.
 > `String.fromEnvironment('BACKEND_URL', defaultValue: <the author's NAS>)` with no API
 > client class. Both statements are now false. What holds:
 
-The base URL is a **runtime setting with no default**: `lib/providers/backend_provider.dart`,
-SharedPreferences key `backendUrl`, edited in Settings → Server. `--dart-define=BACKEND_URL`
-survives only as a seed applied when nothing is stored yet, and no published build passes it.
+The base URL is a **runtime setting**: `lib/providers/backend_provider.dart`, SharedPreferences
+key `backendUrl`, edited in Settings → Server. `--dart-define=BACKEND_URL` survives only as a
+seed applied when nothing is stored yet, and no published build passes it.
 `BackendProvider.check` accepts `https://` anywhere and `http://` only on a private address.
-With nothing configured, `isConfigured` is false, the analysis screen shows
-`analysisRequiresBackend` and the app issues **no** network request. The Analyze entry in the
-game menu is gated on `isConfigured || _hasCachedAnalysis` (`game_board_screen.dart`): hidden
-when there is neither a server nor anything to read, present when an analysis was generated
-earlier, since that text is local data and this is the only way to reach it. On that path the
+
+> **Status: Outdated** (2026-12-09) — "with no default" no longer holds. What holds:
+
+An install that stores nothing is **offered** the public default,
+`BackendProvider.defaultServer` (`https://countscore.vemore.fr.eu.org`): `offersDefault` is
+true, `isConfigured` false, and `canConnect` (either of them) gates the connected entries.
+Generate (and Create or Join a group) calls `ensureServer` (`lib/screens/server_consent_screen.dart`),
+which shows `ServerConsentScreen` and stores the default only on Accept; before that, and after
+a decline, the app issues **no** network request. A stored URL — the empty one that means
+"turned off" included — is never replaced: `offersDefault` is false, and with nothing
+configured the analysis screen shows `analysisRequiresBackend`. Settings → Server keeps the
+free field and adds *Use the public server* (`backend_url_use_default`, through the same
+consent screen). The Analyze entry in the game menu is gated on
+`canConnect || _hasCachedAnalysis` (`game_board_screen.dart`): hidden when there is neither a
+server, nor an offer, nor anything to read, present when an analysis was generated earlier,
+since that text is local data and this is the only way to reach it. On that path the
 regenerate action stays disabled and delete stays enabled.
 
 The HTTP call lives in `lib/services/backend_client.dart`: `gameAnalysis` (90 s timeout,
 `analysisPath` then `legacyAnalysisPath` on a 404) and `health` (10 s, used by the
 Test-connection button). It remains the only HTTP call in the
 whole app. A non-200 arrives as `BackendException(statusCode, body)`; the screen shows the
-status alone (`analysisErrorStatus`) and sends the body to `debugPrint`, never to the UI. A
+status alone (`analysisErrorStatus`) and sends the body to `debugPrint`, never to the UI —
+except 503 (`analysisErrorUnavailable`), 409 (`analysisErrorGroupBudget`) and 402 with a
+`weekly_analysis_limit` body (`analysisErrorWeeklyLimit`, the day `resets_at` falls on in
+the device's time zone; `BackendException.weeklyLimitResetsAt`). A
 failure with an analysis already on screen is a snackbar, not the error state — the cached
 text is local data a failed refresh never touched.
 
@@ -194,6 +208,13 @@ the email from their own mail app — so this is not an outbound data flow.
   analysis is charged too, at `calculate_cost_cents` of the provider's tokens (Haiku rates,
   ≥ 1¢ a call) — a few thousand tokens each way is 1–2¢, so the default budget covers some
   fifty to a hundred analyses a month.
+- Group, weekly: `GROUP_ANALYSES_PER_WEEK` analyses per group per week (Monday 00:00 UTC),
+  unset = no cap, 5 on the public instance. `groups.weekly_analyses_used` and
+  `weekly_analyses_resets_at` (Alembic `0008_group_weekly_analyses`), counted after a
+  successful call on the group endpoint (both bodies), checked after the monthly budget; the
+  sixth is **402** `{"code": "weekly_analysis_limit", "limit", "resets_at"}` + `Retry-After`.
+  `app/services/budget.py` (`current_week`, `check_weekly_cap`, `count_weekly_analysis`),
+  `tests/test_weekly_analysis_cap.py` with a fixed clock (`budget.utcnow`).
 - IP: 5/min, 30/h (`IP_RL_PER_*`), `app/services/ip_rate_limiter.py`, **process-local
   memory** — hence one uvicorn worker in production. Keyed on `request.client.host`, which
   `TrustedProxyMiddleware` sets from `X-Real-IP` behind the trusted proxy only (see [[Deployment]]).
@@ -284,6 +305,17 @@ the email from their own mail app — so this is not an outbound data flow.
   became a setting, the default became nothing, and the connected features switch themselves
   off until someone points the app at a server they run. That is also why the hostname left
   the repository — see [[Deployment]].
+
+  > **Status: Outdated** (2026-12-09) — the user reversed it in part: the public instance is
+  > offered as a default behind a consent screen. See the next decision.
+- **A public default, disclosed and accepted (2026-12-09, `feat/hosted-default-server`).**
+  A silent default sent everyone's games to one NAS; a default that sends nothing until a
+  screen naming it is accepted lets most users reach groups and the analysis without a
+  server of their own. The LLM cost of a shared instance is bounded twice: by the provider's
+  free tier (503 when spent) and per group by `GROUP_ANALYSES_PER_WEEK`, which meters calls
+  rather than cents because a free tier runs out of calls first. Only the group endpoint is
+  capped; the stateless one keeps its per-IP limit. The reasoning and the status choice
+  (402) are on [[Security]].
 - **AWS credentials live in backend env vars only** and are never bundled into the APK —
   that is the whole reason ZapZap moved server-side from the Flutter prototype.
 - **To harden**: give the analysis device auth and share the `rate_limits` budget once the

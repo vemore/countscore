@@ -9,6 +9,7 @@ import '../providers/theme_provider.dart';
 import '../utils/insets.dart';
 import '../widgets/config_share_sheet.dart';
 import '../widgets/group_settings_section.dart';
+import 'server_consent_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -123,6 +124,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case BackendUrlError.insecure:
         _snack(l10n.backendUrlInsecure, ok: false);
     }
+  }
+
+  /// Puts the public server in the field and saves it, once the consent
+  /// screen naming it was accepted — from any state, a turned-off server
+  /// included: this is the user asking for it.
+  Future<void> _useDefaultServer() async {
+    if (!await ServerConsentScreen.show(context) || !mounted) return;
+    _backendUrlController.text = BackendProvider.defaultServer;
+    await _saveBackendUrl();
   }
 
   Future<void> _testConnection() async {
@@ -241,6 +251,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               : null,
                           child: Text(l10n.clear),
                         ),
+                        if (!backend.usesDefault)
+                          TextButton.icon(
+                            key: const Key('backend_url_use_default'),
+                            icon: const Icon(Icons.cloud_outlined),
+                            label: Text(l10n.useDefaultServer),
+                            onPressed:
+                                _testingConnection ? null : _useDefaultServer,
+                          ),
                         TextButton.icon(
                           key: const Key('config_share_open'),
                           icon: const Icon(Icons.qr_code_2),

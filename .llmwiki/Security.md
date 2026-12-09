@@ -25,6 +25,7 @@
 | Body size | `limit_body_size` middleware, 413 above `MAX_BODY_BYTES` (262144); 411 when `Content-Length` is absent on a write. |
 | WebSocket auth | Single-use ticket from `POST /sync/ws-ticket`, 60 s TTL. `app/services/ws_ticket.py`. |
 | WebSocket cost | One shared LISTEN connection for all streams (`app/services/notify.py`), at most `MAX_STREAMS_PER_DEVICE` (3) streams per device — a member can no longer exhaust Postgres connections. See [[Sync]]. |
+| Weekly analysis cap | `GROUP_ANALYSES_PER_WEEK` analyses per group and per week (Monday 00:00 UTC), counted in `groups.weekly_analyses_used` after a successful call, checked under the group's row lock after the rate limit and the monthly budget: **402** with `{"code": "weekly_analysis_limit", "limit", "resets_at"}` and `Retry-After`. Unset (the default) is no cap; the public instance sets 5, since it is shared by every group on an LLM free tier. Group endpoint only: the stateless `/comments/game-analysis` stays per-IP limited. `backend/app/services/budget.py`, `backend/tests/test_weekly_analysis_cap.py`. See [[Api]]. |
 | LLM budget | Only the group owner sets `monthly_budget_cents` (403 for any other member), and only up to the operator's `MAX_BUDGET_CENTS` (unset: `DEFAULT_BUDGET_CENTS`). `backend/tests/test_groups.py`. |
 | Group owner | `groups.owner_device_id`: the creator, until it hands over (`PUT /groups/me/owner`) or leaves (the earliest-joined live device inherits). Only the owner may revoke another device, rotate `share_token` or hand over — 403 for any other member, checked under the group's row lock. An owner that **uninstalls** does neither, so since 2026-09-20 any member may take the role once that device has been unseen for `GROUP_OWNER_DORMANT_DAYS` (30) — `POST /groups/me/owner/claim`, 409 while it has been seen, under the same lock — and a group with a single live device owns itself on read. Without it a leaked `share_token` could never be rotated again. `backend/tests/test_groups.py`. See [[Api]]. |
 | Revocation | Only the owner revokes another device ([[Api]]). Revoking another device rotates `share_token`, so the revoked device cannot rejoin with the token it learnt when joining. Its open `/sync/stream` is closed (1008) before the next frame it would receive — a push signal or the idle heartbeat (`app/routes/sync.py:_serve_stream`, `tests/test_sync_stream_cap.py`, `tests/test_sync_ws_integration.py`). |
@@ -42,8 +43,8 @@ so it is stated once, here, and the compliance documents are written from it.
 | Question | Answer, and where it is verified |
 |---|---|
 | What leaves the device | One request — `POST /comments/game-analysis`, or for a game shared with the device's group `POST /groups/me/games/{uuid}/comments` with the same payload under `analysis` and the device token — built in `lib/screens/game_analysis_screen.dart` `_generate`: game name and date, player **names**, every round's scores and free-text **comment**, per-player history of up to 10 *other* games (`drift_repositories.dart`), and three fields that are app configuration rather than user content — the chosen `style`, the display `language`, and the game type's scoring rules. |
-| When | Only once the user has configured a backend in Settings → Server **and** taps Generate. There is no default URL, so an install that has never been configured makes no network request at all. Nothing is sent on launch, on a timer, or in the background; `initState` only reads the local cache. |
-| To whom | The backend whose URL the user entered — usually one they run themselves from `backend/` — and then the provider that backend's `LLM_PROVIDER` selects: AWS Bedrock, Google Gemini or Mistral (`backend/app/services/llm/factory.py`). The provider sees essentially the whole payload, rendered by `app/services/analysis/`. The recipient is the operator's choice, not ours. |
+| When | Only once a backend is configured **and** the user taps Generate. An install that stores no URL is *offered* the public default (`BackendProvider.defaultServer`, `https://countscore.vemore.fr.eu.org`), and its first connected action — Generate, Create or Join a group — opens `ServerConsentScreen` (`lib/screens/server_consent_screen.dart`), which names the server, its operator and what is sent; the URL is stored only on Accept. Before that, and after a decline, the install makes no network request at all. A stored URL, the empty one that means "turned off" included, is never replaced by the default. Nothing is sent on launch, on a timer, or in the background; `initState` only reads the local cache. `test/screens/game_analysis_screen_test.dart`, `test/widgets/group_settings_section_test.dart`. |
+| To whom | The backend the user chose: the public instance, run by the developer on the NAS behind Cloudflare ([[Deployment]]), or one whose URL the user typed — usually one they run themselves from `backend/` — and then the provider that backend's `LLM_PROVIDER` selects: AWS Bedrock, Google Gemini or Mistral (`backend/app/services/llm/factory.py`). The provider sees essentially the whole payload, rendered by `app/services/analysis/`. On a self-hosted backend the recipient is the operator's choice; on the public one it is ours, and the privacy documents name it. |
 | Kept where | For an unshared game, nowhere on the backend's side: the route takes no `session` and writes no row. For a shared game, the generated text, voice, language, model, token counts and cost as a `comments` row of the group (the payload itself is not stored; the game, its rounds and its synced analysis were on the server already). The per-IP counter is process memory only. The device keeps its own copy in `game_analyses` until the user deletes it. At the provider, whatever that provider's retention policy says — which we do not control, and which is why the Play declaration does not claim the ephemeral-processing exemption. |
 | Declared as | Personal info → Name, and App activity → Other user-generated content. Both optional, App functionality, not linked to identity, not used for tracking. `PLAY_STORE_DATA_SAFETY.md`. |
 | Permission it needs | `INTERNET`, and only that, in `android/app/src/main/AndroidManifest.xml`. That manifest also points at `res/xml/network_security_config.xml`. |
@@ -211,6 +212,26 @@ proof-of-concept results are in `wip/done/2026-09-13-backend-security-review.md`
   no default turns the strongest privacy claim — nothing leaves the device — from a
   description of what most users happen to do into the actual shipped default, and it lets
   anyone run the service themselves. See [[LlmProviders]] and [[Deployment]].
+
+  > **Status: Outdated** (2026-12-09) — reversed in part by `feat/hosted-default-server`:
+  > see the next decision. What holds: nothing leaves an install by default, and a stored
+  > URL is never replaced.
+- **A disclosed public default, behind consent (2026-12-09, the user).** Few users run a
+  backend, so most installs never saw groups, sync or the analysis. The 2026-09-11 decision
+  was against the author's NAS being compiled in *silently*; a public instance that the
+  user accepts on a screen naming it is a different shape. So the URL is a constant in
+  `lib/` (`BackendProvider.defaultServer`) — `CLAUDE.md` now forbids only the private
+  deployment host, `deploy.env` and secrets — but nothing is sent before the consent
+  screen is accepted, a decline stores nothing (the next connected feature asks again),
+  and an install with a stored URL, even an empty one, keeps it and is never asked. The
+  instance is the existing NAS one, so public groups share its database with the private
+  ones, and everything is offered: groups, sync and analysis. Its LLM cost is bounded by
+  the provider's free tier (an exhausted provider is a 503) and per group by
+  `GROUP_ANALYSES_PER_WEEK` (5), on top of the per-device limits and the monthly budget;
+  the cap applies to the private groups too, the instance being one. The weekly refusal is
+  a 402 because every other status was taken on that route or is one a proxy emits: 429 is
+  our rate limits (and Cloudflare's), 403 the owner-only routes (and a WAF block), 409 the
+  monthly budget, 503 the provider. `wip/done/2026-11-17-hosted-default-server.md`.
 - **No tool use in any LLM call** is a security control, not a capability decision: if a
   prompt injection gets through the other four layers, the worst outcome is one strange
   comment rather than a database action.

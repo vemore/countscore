@@ -1,5 +1,6 @@
-// The backend URL is a user setting with no default: an app that has never
-// been configured must stay entirely offline. These tests pin the validation
+// The backend URL is a user setting. An install that has never stored one is
+// offered the public default server but stays entirely offline until a consent
+// screen is accepted; a stored URL, even empty, is never replaced. These tests pin the validation
 // rules that decide what may be stored, and the persistence round-trip.
 
 import 'package:flutter_test/flutter_test.dart';
@@ -66,12 +67,60 @@ void main() {
   });
 
   group('BackendProvider persistence', () {
-    test('a clean install with no --dart-define is not configured', () async {
+    test('a fresh install is offered the default server, not connected to it',
+        () async {
       SharedPreferences.setMockInitialValues({});
       expect(BackendProvider.seed, isEmpty,
           reason: 'tests must not be run with --dart-define=BACKEND_URL');
-      expect(await BackendProvider.load(), isNull);
-      expect(BackendProvider(null).isConfigured, isFalse);
+      final start = await BackendProvider.load();
+      expect(start.url, isNull);
+      expect(start.offersDefault, isTrue);
+      final provider =
+          BackendProvider(start.url, offersDefault: start.offersDefault);
+      expect(provider.isConfigured, isFalse);
+      expect(provider.baseUrl, isNull);
+      expect(provider.offersDefault, isTrue);
+      expect(provider.canConnect, isTrue);
+      // Nothing was written: declining the consent screen leaves the offer.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('backendUrl'), isNull);
+    });
+
+    test('an upgraded install keeps its stored server and is offered nothing',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'backendUrl': 'https://countscore.example.com'});
+      final start = await BackendProvider.load();
+      expect(start.url, 'https://countscore.example.com');
+      expect(start.offersDefault, isFalse);
+      final provider =
+          BackendProvider(start.url, offersDefault: start.offersDefault);
+      expect(provider.isConfigured, isTrue);
+      expect(provider.offersDefault, isFalse);
+      expect(provider.usesDefault, isFalse);
+    });
+
+    test('a server turned off stays off: the default is never offered',
+        () async {
+      SharedPreferences.setMockInitialValues({'backendUrl': ''});
+      final start = await BackendProvider.load();
+      expect(start.url, isNull);
+      expect(start.offersDefault, isFalse);
+      final provider =
+          BackendProvider(start.url, offersDefault: start.offersDefault);
+      expect(provider.canConnect, isFalse);
+    });
+
+    test('the default server is canonical, and choosing it ends the offer',
+        () async {
+      expect(BackendProvider.normalize(BackendProvider.defaultServer),
+          BackendProvider.defaultServer);
+      SharedPreferences.setMockInitialValues({});
+      final provider = BackendProvider(null, offersDefault: true);
+      await provider.setBaseUrl(BackendProvider.defaultServer);
+      expect(provider.usesDefault, isTrue);
+      expect(provider.offersDefault, isFalse);
+      expect((await BackendProvider.load()).url, BackendProvider.defaultServer);
     });
 
     test('a saved URL survives a restart', () async {
@@ -79,19 +128,23 @@ void main() {
       final provider = BackendProvider(null);
       await provider.setBaseUrl('https://countscore.example.com');
       expect(provider.isConfigured, isTrue);
-      expect(await BackendProvider.load(), 'https://countscore.example.com');
+      expect((await BackendProvider.load()).url,
+          'https://countscore.example.com');
     });
 
     test('clearing switches the connected features back off', () async {
       SharedPreferences.setMockInitialValues(
           {'backendUrl': 'https://countscore.example.com'});
-      final provider = BackendProvider(await BackendProvider.load());
+      final provider = BackendProvider((await BackendProvider.load()).url);
       expect(provider.isConfigured, isTrue);
       await provider.clear();
       expect(provider.isConfigured, isFalse);
-      // Stored as empty rather than removed, so the build-time seed cannot
-      // quietly reinstate a server the user deliberately removed.
-      expect(await BackendProvider.load(), isNull);
+      expect(provider.canConnect, isFalse);
+      // Stored as empty rather than removed, so neither the build-time seed nor
+      // the default server quietly reinstates a server the user removed.
+      final start = await BackendProvider.load();
+      expect(start.url, isNull);
+      expect(start.offersDefault, isFalse);
     });
 
     test('testConnection is false when nothing is configured', () async {

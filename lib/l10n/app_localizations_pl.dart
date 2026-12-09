@@ -633,6 +633,11 @@ class AppLocalizationsPl extends AppLocalizations {
       'Twoja grupa zużyła budżet analiz na ten miesiąc. Odnawia się na początku następnego miesiąca.';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'Twoja grupa osiągnęła tygodniowy limit analiz. Ponownie dostępne $date.';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'Nie wybrano stylu: ta udostępniana gra jest analizowana w stylu i języku grupy.';
 
@@ -664,6 +669,27 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get backendNotConfigured => 'Serwer nie skonfigurowany';
+
+  @override
+  String get serverConsentTitle => 'Użyć publicznego serwera CountScore?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'Grupy, synchronizacja i analiza AI działają przez serwer. CountScore oferuje publiczny: $server. Jeśli się zgodzisz, to urządzenie wyśle mu gry, które udostępniasz lub zlecasz do analizy — nazwy gier i graczy, wyniki, komentarze do rund — oraz Twój pseudonim w grupie. Serwer prowadzi twórca CountScore; analizę AI pisze dostawca AI, z którego korzysta. Nic jeszcze nie zostało wysłane.';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'Bezpłatnie, z limitami: każda grupa ma kilka analiz AI tygodniowo. W każdej chwili możesz w Ustawieniach przejść na własny serwer lub go wyłączyć.';
+
+  @override
+  String get serverConsentAccept => 'Akceptuj i kontynuuj';
+
+  @override
+  String get serverConsentDecline => 'Nie teraz';
+
+  @override
+  String get useDefaultServer => 'Użyj serwera publicznego';
 
   @override
   String get backendUrlInvalid =>

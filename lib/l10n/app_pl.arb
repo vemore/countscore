@@ -366,6 +366,7 @@
   "analysisErrorUnavailable": "Serwer analizy jest tymczasowo niedostępny. Spróbuj ponownie później.",
 
   "analysisErrorGroupBudget": "Twoja grupa zużyła budżet analiz na ten miesiąc. Odnawia się na początku następnego miesiąca.",
+  "analysisErrorWeeklyLimit": "Twoja grupa osiągnęła tygodniowy limit analiz. Ponownie dostępne {date}.",
 
   "analysisStyleGroupDefault": "Nie wybrano stylu: ta udostępniana gra jest analizowana w stylu i języku grupy.",
 
@@ -382,6 +383,12 @@
   "backendUrlDescription": "Funkcje połączone wymagają serwera CountScore. Zainstaluj jeden z folderu backend/ i wpisz jego adres tutaj. Bez serwera żadne dane nie opuszczają tego urządzenia.",
 
   "backendNotConfigured": "Serwer nie skonfigurowany",
+  "serverConsentTitle": "Użyć publicznego serwera CountScore?",
+  "serverConsentBody": "Grupy, synchronizacja i analiza AI działają przez serwer. CountScore oferuje publiczny: {server}. Jeśli się zgodzisz, to urządzenie wyśle mu gry, które udostępniasz lub zlecasz do analizy — nazwy gier i graczy, wyniki, komentarze do rund — oraz Twój pseudonim w grupie. Serwer prowadzi twórca CountScore; analizę AI pisze dostawca AI, z którego korzysta. Nic jeszcze nie zostało wysłane.",
+  "serverConsentLimits": "Bezpłatnie, z limitami: każda grupa ma kilka analiz AI tygodniowo. W każdej chwili możesz w Ustawieniach przejść na własny serwer lub go wyłączyć.",
+  "serverConsentAccept": "Akceptuj i kontynuuj",
+  "serverConsentDecline": "Nie teraz",
+  "useDefaultServer": "Użyj serwera publicznego",
 
   "backendUrlInvalid": "Nieprawidłowy adres. Wpisz pełny adres URL, na przykład https://countscore.example.com",
 
