@@ -39,6 +39,8 @@ services:
       COMMENT_MODEL: ${COMMENT_MODEL:-claude-haiku-4-5}
       # Empty = members may not raise a group's budget past DEFAULT_BUDGET_CENTS.
       MAX_BUDGET_CENTS: ${MAX_BUDGET_CENTS:-}
+      # Analyses per group and per week. Empty = no cap; the public instance sets 5.
+      GROUP_ANALYSES_PER_WEEK: ${GROUP_ANALYSES_PER_WEEK:-}
       MAX_STREAMS_PER_DEVICE: ${MAX_STREAMS_PER_DEVICE:-3}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       MISTRAL_MODEL: ${MISTRAL_MODEL:-mistral-medium-latest}

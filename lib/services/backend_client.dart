@@ -14,6 +14,26 @@ class BackendException implements Exception {
   final int statusCode;
   final String body;
 
+  /// What the server answers once a group's analyses for the week are spent
+  /// (`GROUP_ANALYSES_PER_WEEK`): a status nothing else on that route answers.
+  static const weeklyLimitStatus = 402;
+
+  /// When the group's analysis week starts over, from a [weeklyLimitStatus]
+  /// body (`{"detail": {"code": "weekly_analysis_limit", "resets_at": …}}`);
+  /// null for any other answer, a proxy's 402 included.
+  DateTime? get weeklyLimitResetsAt {
+    if (statusCode != weeklyLimitStatus) return null;
+    try {
+      final decoded = jsonDecode(body);
+      final detail = decoded is Map ? decoded['detail'] : null;
+      if (detail is! Map || detail['code'] != 'weekly_analysis_limit') return null;
+      final at = detail['resets_at'];
+      return at is String ? DateTime.tryParse(at) : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   @override
   String toString() => 'BackendException($statusCode): $body';
 }

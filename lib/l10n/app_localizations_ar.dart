@@ -632,6 +632,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'استنفدت مجموعتك ميزانية التحليلات لهذا الشهر. تتجدد في بداية الشهر القادم.';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'بلغت مجموعتك الحد الأسبوعي للتحليلات. سيتاح مجددًا في $date.';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'لم يتم اختيار أسلوب: ستُحلَّل هذه اللعبة المشتركة بأسلوب المجموعة ولغتها.';
 
@@ -659,10 +664,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'تتطلب الميزات المتصلة خادم CountScore. ثبّت خادمًا من مجلد backend/ وأدخل عنوانه هنا. بدون خادم، لا تغادر أي بيانات هذا الجهاز.';
+      'تحتاج الميزات المتصلة إلى خادم CountScore: استخدم الخادم العام، أو أدخل هنا عنوان خادم تستضيفه بنفسك (المجلد backend/). من دون خادم، لا تغادر أي بيانات هذا الجهاز.';
 
   @override
   String get backendNotConfigured => 'لم يتم إعداد أي خادم';
+
+  @override
+  String get serverConsentTitle => 'هل تريد استخدام خادم CountScore العام؟';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'تمر المجموعات والمزامنة والتحليل بالذكاء الاصطناعي عبر خادم. يوفّر CountScore خادمًا عامًا: $server، يديره مطوّر CountScore ويُوصَل إليه عبر Cloudflare. إذا وافقت، يرسل هذا الجهاز إليه الألعاب التي تشاركها أو تطلب تحليلها — أسماء الألعاب واللاعبين والنتائج وتعليقات الجولات، وفي حالة التحليل آخر 10 ألعاب لكل لاعب — واسمك المستعار في المجموعة. يكتب التحليلَ بالذكاء الاصطناعي مزوّدُ الذكاء الاصطناعي الذي يستدعيه الخادم. لم يُرسَل أي شيء حتى الآن.';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'مجاني ضمن حدود: لكل مجموعة بضعة تحليلات بالذكاء الاصطناعي أسبوعيًا. يمكنك في أي وقت الانتقال إلى خادمك الخاص أو إيقافه من الإعدادات.';
+
+  @override
+  String get serverConsentAccept => 'موافقة ومتابعة';
+
+  @override
+  String get serverConsentDecline => 'ليس الآن';
+
+  @override
+  String get useDefaultServer => 'استخدام الخادم العام';
 
   @override
   String get backendUrlInvalid =>

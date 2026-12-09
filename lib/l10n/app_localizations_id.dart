@@ -628,6 +628,11 @@ class AppLocalizationsId extends AppLocalizations {
       'Grup Anda telah menghabiskan anggaran analisis bulan ini. Akan diperbaharui di awal bulan depan.';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'Grup Anda telah mencapai batas analisis mingguan. Tersedia lagi pada $date.';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'Tidak ada gaya dipilih: permainan bersama ini dianalisis dalam gaya dan bahasa grup.';
 
@@ -655,10 +660,31 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Fitur terhubung memerlukan server CountScore. Instal satu dari folder backend/ dan masukkan alamatnya di sini. Tanpa server, tidak ada data yang meninggalkan perangkat ini.';
+      'Fitur terhubung memerlukan server CountScore: gunakan server publik, atau masukkan di sini alamat server yang Anda hosting sendiri (folder backend/). Tanpa server, tidak ada data yang keluar dari perangkat ini.';
 
   @override
   String get backendNotConfigured => 'Tidak ada server yang dikonfigurasi';
+
+  @override
+  String get serverConsentTitle => 'Gunakan server publik CountScore?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'Grup, sinkronisasi, dan analisis AI berjalan melalui server. CountScore menyediakan server publik: $server, dikelola oleh pengembang CountScore dan diakses melalui Cloudflare. Jika Anda setuju, perangkat ini mengirimkan permainan yang Anda bagikan atau minta dianalisis — nama permainan dan pemain, skor, komentar ronde, dan untuk analisis, 10 permainan terakhir setiap pemain — serta nama panggilan grup Anda ke server tersebut. Analisis AI ditulis oleh penyedia AI yang dipanggil server. Belum ada yang dikirim.';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'Gratis, dengan batas: setiap grup mendapat beberapa analisis AI per minggu. Anda dapat beralih ke server sendiri, atau mematikannya, kapan saja di Pengaturan.';
+
+  @override
+  String get serverConsentAccept => 'Setuju dan lanjutkan';
+
+  @override
+  String get serverConsentDecline => 'Nanti saja';
+
+  @override
+  String get useDefaultServer => 'Gunakan server publik';
 
   @override
   String get backendUrlInvalid =>

@@ -634,6 +634,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Ваша группа исчерпала бюджет анализов на этот месяц. Он обновится в начале следующего месяца.';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'Ваша группа исчерпала недельный лимит анализов. Снова доступно $date.';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'Стиль не выбран: эта общая партия будет проанализирована в стиле и на языке группы.';
 
@@ -661,10 +666,31 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'Сетевые функции требуют сервера CountScore. Установите его из папки backend/ и укажите здесь его адрес. Без сервера никакие данные не покидают это устройство.';
+      'Для сетевых функций нужен сервер CountScore: используйте публичный сервер или введите здесь адрес своего сервера (папка backend/). Без сервера никакие данные не покидают это устройство.';
 
   @override
   String get backendNotConfigured => 'Сервер не настроен';
+
+  @override
+  String get serverConsentTitle => 'Использовать публичный сервер CountScore?';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'Группы, синхронизация и ИИ-анализ работают через сервер. CountScore предлагает публичный: $server; им управляет разработчик CountScore, а доступ к нему идёт через Cloudflare. Если вы согласитесь, это устройство будет отправлять ему партии, которыми вы делитесь или которые отправляете на анализ, — названия партий и имена игроков, очки, комментарии к раундам, а для анализа — 10 последних партий каждого игрока — и ваш псевдоним в группе. ИИ-анализ пишет поставщик ИИ, к которому обращается сервер. Пока ничего не отправлено.';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'Бесплатно, с ограничениями: у каждой группы есть несколько ИИ-анализов в неделю. Вы можете в любой момент перейти на свой сервер или отключить его в настройках.';
+
+  @override
+  String get serverConsentAccept => 'Принять и продолжить';
+
+  @override
+  String get serverConsentDecline => 'Не сейчас';
+
+  @override
+  String get useDefaultServer => 'Использовать публичный сервер';
 
   @override
   String get backendUrlInvalid =>

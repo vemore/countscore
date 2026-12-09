@@ -626,6 +626,11 @@ class AppLocalizationsTh extends AppLocalizations {
       'กลุ่มของคุณใช้งบประมาณการวิเคราะห์หมดสำหรับเดือนนี้ ต่ออายุในตอนเริ่มต้นของเดือนหน้า';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'กลุ่มของคุณใช้การวิเคราะห์ครบขีดจำกัดของสัปดาห์นี้แล้ว ใช้ได้อีกครั้งในวันที่ $date';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'ไม่ได้เลือกสไตล์: เกมที่แชร์นี้จะถูกวิเคราะห์ในสไตล์และภาษาของกลุ่ม';
 
@@ -653,10 +658,31 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'คุณสมบัติที่เชื่อมต่อต้องการเซิร์ฟเวอร์ CountScore ติดตั้งแบบที่โฮสต์ด้วยตัวเองจากโฟลเดอร์ backend/ และป้อน URL ที่นี่ ไม่มีเซิร์ฟเวอร์ ข้อมูลจะไม่ออกจากอุปกรณ์นี้';
+      'ฟีเจอร์ที่เชื่อมต่อต้องใช้เซิร์ฟเวอร์ CountScore: ใช้เซิร์ฟเวอร์สาธารณะ หรือกรอกที่อยู่ของเซิร์ฟเวอร์ที่คุณโฮสต์เองที่นี่ (โฟลเดอร์ backend/) หากไม่มีเซิร์ฟเวอร์ จะไม่มีข้อมูลใดออกจากอุปกรณ์นี้';
 
   @override
   String get backendNotConfigured => 'ไม่ได้กำหนดค่าเซิร์ฟเวอร์';
+
+  @override
+  String get serverConsentTitle => 'ใช้เซิร์ฟเวอร์สาธารณะของ CountScore ไหม';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'กลุ่ม การซิงค์ และการวิเคราะห์ด้วย AI ทำงานผ่านเซิร์ฟเวอร์ CountScore มีเซิร์ฟเวอร์สาธารณะให้ใช้: $server ซึ่งดำเนินการโดยผู้พัฒนา CountScore และเชื่อมต่อผ่าน Cloudflare หากคุณยอมรับ อุปกรณ์นี้จะส่งเกมที่คุณแชร์หรือขอให้วิเคราะห์ ได้แก่ ชื่อเกมและชื่อผู้เล่น คะแนน ความเห็นประจำรอบ และสำหรับการวิเคราะห์จะรวม 10 เกมล่าสุดของผู้เล่นแต่ละคน รวมถึงชื่อเล่นในกลุ่มของคุณ ไปยังเซิร์ฟเวอร์นั้น บทวิเคราะห์ AI เขียนโดยผู้ให้บริการ AI ที่เซิร์ฟเวอร์เรียกใช้ ยังไม่มีการส่งข้อมูลใดๆ';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      'ใช้ฟรีแต่มีขีดจำกัด: แต่ละกลุ่มวิเคราะห์ด้วย AI ได้ไม่กี่ครั้งต่อสัปดาห์ คุณเปลี่ยนไปใช้เซิร์ฟเวอร์ของคุณเองหรือปิดได้ทุกเมื่อในการตั้งค่า';
+
+  @override
+  String get serverConsentAccept => 'ยอมรับและดำเนินการต่อ';
+
+  @override
+  String get serverConsentDecline => 'ไว้ทีหลัง';
+
+  @override
+  String get useDefaultServer => 'ใช้เซิร์ฟเวอร์สาธารณะ';
 
   @override
   String get backendUrlInvalid =>

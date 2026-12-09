@@ -2,7 +2,7 @@
 
 > Scope: what CountScore is made of and how far each part has got.
 > Related: [[MobileApp]] · [[Backend]] · [[Web]] · [[Sync]] · [[Deployment]] · [[KnownLimits]]
-> Updated: 2026-09-19
+> Updated: 2026-12-09
 
 ## Facts
 
@@ -63,6 +63,9 @@ exist**: `sync_service.dart` is designed and referenced but is not on disk.
 `health`, nothing more — and is where a sync client would land. The only live app↔backend
 call is still the ZapZap analysis, and it only happens once the user has configured a
 backend of their own: there is no default URL. See [[LlmProviders]].
+
+> **Status: Outdated** (2026-12-09) — the sync client exists ([[Sync]]), and the public
+> instance is offered as a default behind a consent screen ([[Security]]).
 
 ## Decisions & History
 

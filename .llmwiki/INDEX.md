@@ -29,7 +29,7 @@ Load this file first. Then read only the pages your task touches.
 
 | Page | Summary | Updated |
 |---|---|---|
-| [[Architecture]] | The three evolution axes, target topology, milestone status | 2026-09-19 |
+| [[Architecture]] | The three evolution axes, target topology, milestone status | 2026-12-09 |
 | [[KnownLimits]] | What is deliberately deferred, and what is simply missing | 2026-11-25 |
 
 ## Mobile (Flutter)
@@ -41,18 +41,18 @@ Load this file first. Then read only the pages your task touches.
 | [[Schema]] | Schema v24: the thirteen tables, `builtin_key` and its unique index, `max_rounds`, per-group sync bookkeeping, a live-only membership index, tombstones, the migration chain | 2026-11-25 |
 | [[ConfigShare]] | The configuration QR: the `#/join` link and its parser, the PWA base, the replace dialog, what opens a link (PWA route, Android deep link) | 2026-11-25 |
 | [[MultiGroup]] | Up to five groups per device: sessions, one server and nickname, worst status, the Groups list, create selector, group badge | 2026-11-25 |
-| [[I18n]] | 20 languages × 477 keys, French template, English fallback, localized built-in names and their sort key, the ARB checks, rules as assets | 2026-12-09 |
+| [[I18n]] | 20 languages × 484 keys, French template, English fallback, localized built-in names and their sort key, the ARB checks, rules as assets | 2026-12-09 |
 | [[Web]] | PWA: sqlite3.wasm on IndexedDB and its flush, committed binaries, `kIsWeb` guards, the CSP, self-hosted fonts, the service worker, GitHub Pages | 2026-12-09 |
-| [[AppUpdates]] | Android Play in-app updates, flexible flow: when it asks, the snackbars, the three-day snooze, Play's data; the PWA prompt is [[Web]] | 2026-12-09 |
+| [[AppUpdates]] | Android Play in-app updates, flexible flow: when it asks, the banner, the three-day snooze, Play's data; the PWA prompt is [[Web]] | 2026-12-09 |
 
 ## Backend (FastAPI)
 
 | Page | Summary | Updated |
 |---|---|---|
 | [[Backend]] | Stack, module layout, settings, device-token auth | 2026-09-14 |
-| [[Api]] | Every endpoint, its auth requirement and its failure modes | 2026-11-25 |
+| [[Api]] | Every endpoint, its auth requirement and its failure modes | 2026-12-09 |
 | [[Sync]] | Delta-log + row-level LWW, dedup and `lamport_reused`, the Flutter client (per-group queue and credentials, import reconciliation, restored own deltas), null rules, group owner, WebSocket | 2026-11-25 |
-| [[LlmProviders]] | The analysis prompt — nine voices, twenty languages, the game-type registry — the pluggable provider factory, the separate Claude path, the report control | 2026-11-17 |
+| [[LlmProviders]] | The analysis prompt — nine voices, twenty languages, the game-type registry — the pluggable provider factory, the separate Claude path, the report control | 2026-12-09 |
 
 ## Operations
 

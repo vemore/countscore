@@ -19,14 +19,25 @@ enum BackendUrlError {
 /// The outcome of checking one raw string: exactly one of the two is non-null.
 typedef BackendUrlCheck = ({String? url, BackendUrlError? error});
 
+/// What [BackendProvider.load] read before the first frame.
+typedef BackendStart = ({String? url, bool offersDefault});
+
 /// Holds the backend base URL the user configured, if any.
 ///
-/// There is deliberately **no default**. A fresh install has no server, so the
-/// connected features are switched off and the app makes no network request at
-/// all — see `README.md` (Privacy). Users who want them install the FastAPI
-/// service from `backend/` on their own server and point the app at it.
+/// Nothing is sent anywhere until a server is configured. A fresh install has
+/// none: it is *offered* [defaultServer], CountScore's public instance, and
+/// the connected features show — but the first one the user opens asks for
+/// consent on a screen naming that server (`ServerConsentScreen`), and only an
+/// accepted screen stores it. Until then the app makes no network request at
+/// all — see `README.md` (Privacy). A stored URL, even the empty one that
+/// means "turned off", is never replaced by the default; any other server,
+/// self-hosted from `backend/`, can be typed in Settings → Server.
 class BackendProvider with ChangeNotifier {
   static const _prefsKey = 'backendUrl';
+
+  /// CountScore's public instance, disclosed on the consent screen. Canonical
+  /// as [check] returns it. The private deployment host never appears here.
+  static const defaultServer = 'https://countscore.vemore.fr.eu.org';
 
   /// Optional build-time seed, used only when nothing is stored yet:
   /// `--dart-define=BACKEND_URL=…`. Empty when the flag is absent, which is
@@ -34,26 +45,48 @@ class BackendProvider with ChangeNotifier {
   static const seed = String.fromEnvironment('BACKEND_URL');
 
   String? _baseUrl;
+  bool _offersDefault;
 
-  BackendProvider(this._baseUrl);
+  /// [offersDefault]: nothing is stored, so [defaultServer] may be proposed.
+  BackendProvider(this._baseUrl, {bool offersDefault = false})
+      : _offersDefault = offersDefault && _baseUrl == null;
 
   /// Read once before `runApp`, like [ThemeProvider.load], so the ZapZap menu
   /// entry does not appear and then vanish on the second frame.
-  static Future<String?> load() async {
+  ///
+  /// A stored value wins, the empty one included (the user turned the server
+  /// off); then the `--dart-define` seed; only an install with neither is
+  /// offered the default — never connected to it.
+  static Future<BackendStart> load() async {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getString(_prefsKey);
-    if (stored != null) return stored.isEmpty ? null : stored;
-    return check(seed).url;
+    if (stored != null) {
+      return (url: stored.isEmpty ? null : stored, offersDefault: false);
+    }
+    final seeded = check(seed).url;
+    return (url: seeded, offersDefault: seeded == null);
   }
 
   /// The configured origin, without a trailing slash, or null.
   String? get baseUrl => _baseUrl;
 
-  /// Whether the connected features are available at all.
+  /// Whether a server is configured: the only state in which anything is sent.
   bool get isConfigured => _baseUrl != null;
+
+  /// Whether [defaultServer] may be proposed: nothing is stored and nothing is
+  /// configured. The connected features then show, behind the consent screen.
+  bool get offersDefault => _offersDefault;
+
+  /// Whether the connected features show at all: a server is configured, or
+  /// the default can be accepted on the way in.
+  bool get canConnect => isConfigured || _offersDefault;
+
+  /// Whether the configured server is [defaultServer].
+  bool get usesDefault => _baseUrl == defaultServer;
 
   Future<void> setBaseUrl(String url) async {
     _baseUrl = url;
+    _offersDefault = false;
     notifyListeners();
     await persist(url);
   }
@@ -71,6 +104,7 @@ class BackendProvider with ChangeNotifier {
   /// `--dart-define` on the next launch.
   Future<void> clear() async {
     _baseUrl = null;
+    _offersDefault = false;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefsKey, '');

@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:countscore/l10n/app_localizations.dart';
 import 'package:countscore/providers/backend_provider.dart';
@@ -156,6 +157,45 @@ Future<GroupProvider> _pumpSection(
   return group;
 }
 
+/// Pumps Settings → Group on a fresh install: no server stored, the public one
+/// offered behind its consent screen. The group provider starts with no server,
+/// as the provider tree hands it one on a fresh install.
+Future<(GroupProvider, BackendProvider)> _pumpOffered(
+  WidgetTester tester,
+  List<http.BaseRequest> seen,
+) async {
+  SharedPreferences.setMockInitialValues({});
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
+  final group = GroupProvider(
+    db: db,
+    credentials: MemorySyncCredentials(),
+    httpClient: _server(seen),
+    enableStream: false,
+    pollInterval: const Duration(hours: 1),
+  );
+  await tester.runAsync(() => group.updateBackend(null));
+  final backend = BackendProvider(null, offersDefault: true);
+
+  await tester.pumpWidget(MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: backend),
+      ChangeNotifierProvider.value(value: group),
+    ],
+    child: const MaterialApp(
+      locale: Locale('en'),
+      localizationsDelegates: [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      supportedLocales: [Locale('en')],
+      home: Scaffold(body: SingleChildScrollView(child: GroupSettingsSection())),
+    ),
+  ));
+  return (group, backend);
+}
+
 /// Lets the mock server's real futures complete, then settles the frames.
 Future<void> _settle(WidgetTester tester) async {
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
@@ -187,6 +227,88 @@ void main() {
     expect(find.byKey(const Key('group_share_token')), findsOneWidget);
 
     // Stop the poll timer before the binding checks for pending timers.
+    await tester.pumpWidget(const SizedBox());
+    group.dispose();
+  });
+
+  testWidgets('a stored server is used as it is, with no consent screen', (tester) async {
+    final seen = <http.BaseRequest>[];
+    final group = await _pumpSection(tester, seen);
+
+    await tester.tap(find.byKey(const Key('group_create')));
+    await tester.pumpAndSettle();
+    // Straight to the create dialog: an upgraded install is never asked.
+    expect(find.byKey(const Key('server_consent_title')), findsNothing);
+    expect(find.byKey(const Key('group_name_field')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('group_nickname_field')), 'Alice');
+    await tester.enterText(find.byKey(const Key('group_name_field')), 'Famille');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('group_dialog_ok')));
+    await _settle(tester);
+
+    expect(seen, isNotEmpty);
+    expect(seen.map((r) => r.url.host).toSet(), {'countscore.example.com'});
+
+    await tester.pumpWidget(const SizedBox());
+    group.dispose();
+  });
+
+  testWidgets('a fresh install sends nothing until the consent screen is accepted',
+      (tester) async {
+    final seen = <http.BaseRequest>[];
+    final (group, backend) = await _pumpOffered(tester, seen);
+
+    // Offered the public server, Create and Join show.
+    expect(find.text('Set up a server above first.'), findsNothing);
+    await tester.tap(find.byKey(const Key('group_create')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('server_consent_title')), findsOneWidget);
+    expect(find.textContaining('countscore.vemore.fr.eu.org'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('server_consent_decline')));
+    await _settle(tester);
+
+    // Declined: no dialog, no request, nothing stored, the offer kept.
+    expect(find.byKey(const Key('group_name_field')), findsNothing);
+    expect(seen, isEmpty);
+    expect(backend.isConfigured, isFalse);
+    expect(backend.offersDefault, isTrue);
+    expect(group.baseUrl, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('backendUrl'), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    group.dispose();
+  });
+
+  testWidgets('after consent, a fresh install creates its group on the default server',
+      (tester) async {
+    final seen = <http.BaseRequest>[];
+    final (group, backend) = await _pumpOffered(tester, seen);
+
+    await tester.tap(find.byKey(const Key('group_create')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('server_consent_accept')));
+    await _settle(tester);
+    expect(seen, isEmpty, reason: 'accepting alone sends nothing');
+
+    await tester.enterText(find.byKey(const Key('group_nickname_field')), 'Alice');
+    await tester.enterText(find.byKey(const Key('group_name_field')), 'Famille');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('group_dialog_ok')));
+    await _settle(tester);
+
+    expect(tester.takeException(), isNull);
+    final create = seen.firstWhere((r) => r.url.path == '/groups');
+    expect(create.url.host, 'countscore.vemore.fr.eu.org');
+    expect(create.url.scheme, 'https');
+    expect(seen.map((r) => r.url.host).toSet(), {'countscore.vemore.fr.eu.org'});
+    expect(group.isJoined, isTrue);
+    expect(tester.widget<Text>(find.byKey(const Key('group_name'))).data, 'Famille');
+    expect(backend.usesDefault, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('backendUrl'), BackendProvider.defaultServer);
+
     await tester.pumpWidget(const SizedBox());
     group.dispose();
   });

@@ -619,6 +619,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get analysisErrorGroupBudget => 'グループの今月の分析予算を使い切りました。来月の初めにリセットされます。';
 
   @override
+  String analysisErrorWeeklyLimit(String date) {
+    return 'グループの今週の分析上限に達しました。$date に再び利用できます。';
+  }
+
+  @override
   String get analysisStyleGroupDefault =>
       'スタイル未選択：この共有ゲームはグループのスタイルと言語で分析されます。';
 
@@ -646,10 +651,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backendUrlDescription =>
-      'オンライン機能には CountScore サーバーが必要です。backend/ フォルダーから自分で用意し、そのアドレスをここに入力してください。サーバーが未設定の場合、データが端末から送信されることはありません。';
+      '接続機能には CountScore サーバーが必要です。公開サーバーを使うか、自分でホストするサーバー（backend/ フォルダー）のアドレスをここに入力してください。サーバーがなければ、データがこの端末から出ることはありません。';
 
   @override
   String get backendNotConfigured => 'サーバーが未設定です';
+
+  @override
+  String get serverConsentTitle => 'CountScore の公開サーバーを使用しますか？';
+
+  @override
+  String serverConsentBody(String server) {
+    return 'グループ、同期、AI 分析はサーバーを経由します。CountScore は公開サーバーを提供しています: $server（CountScore の開発者が運営し、Cloudflare 経由で接続します）。同意すると、この端末は共有または分析を依頼したゲーム（ゲーム名とプレイヤー名、スコア、ラウンドのコメント、分析の場合は各プレイヤーの直近 10 ゲーム）とグループでのニックネームをこのサーバーに送信します。AI 分析はサーバーが呼び出す AI プロバイダーが作成します。まだ何も送信されていません。';
+  }
+
+  @override
+  String get serverConsentLimits =>
+      '無料ですが制限があります: 各グループは週に数回まで AI 分析を利用できます。設定からいつでも自分のサーバーに切り替えたり、オフにしたりできます。';
+
+  @override
+  String get serverConsentAccept => '同意して続ける';
+
+  @override
+  String get serverConsentDecline => '今はしない';
+
+  @override
+  String get useDefaultServer => '公開サーバーを使用';
 
   @override
   String get backendUrlInvalid =>

@@ -33,7 +33,11 @@ class _WebSettings extends SettingsProvider {
 
 const _bottomInset = 48.0;
 
-Future<SettingsProvider> _pump(WidgetTester tester, {required bool web}) async {
+Future<SettingsProvider> _pump(
+  WidgetTester tester, {
+  required bool web,
+  BackendProvider? backend,
+}) async {
   tester.view.physicalSize = const Size(412, 860);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -52,7 +56,7 @@ Future<SettingsProvider> _pump(WidgetTester tester, {required bool web}) async {
 
   await tester.pumpWidget(MultiProvider(
     providers: [
-      ChangeNotifierProvider(create: (_) => BackendProvider(null)),
+      ChangeNotifierProvider(create: (_) => backend ?? BackendProvider(null)),
       ChangeNotifierProvider.value(value: group),
       ChangeNotifierProvider.value(value: settings),
       ChangeNotifierProvider(create: (_) => ThemeProvider(ThemeMode.system)),
@@ -193,6 +197,43 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
       expect(await tester.runAsync(GameSounds.isEnabled), isFalse);
+    });
+  });
+
+  group('Server', () {
+    // The consent screen scrolls on a short phone: its buttons sit under the text.
+    Future<void> tapConsent(WidgetTester tester, String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(key)));
+    }
+
+    // A server the user turned off: stored empty, so the default is not
+    // offered on its own — but Settings still lets the user ask for it.
+    testWidgets('"use the public server" asks first, then stores the default', (tester) async {
+      SharedPreferences.setMockInitialValues({'backendUrl': ''});
+      final backend = BackendProvider(null);
+      await _pump(tester, web: false, backend: backend);
+
+      await tester.tap(find.byKey(const Key('backend_url_use_default')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('server_consent_title')), findsOneWidget);
+      await tapConsent(tester, 'server_consent_decline');
+      await tester.pumpAndSettle();
+      expect(backend.isConfigured, isFalse);
+      expect((await SharedPreferences.getInstance()).getString('backendUrl'), '');
+
+      await tester.tap(find.byKey(const Key('backend_url_use_default')));
+      await tester.pumpAndSettle();
+      await tapConsent(tester, 'server_consent_accept');
+      await tester.pumpAndSettle();
+
+      expect(backend.baseUrl, BackendProvider.defaultServer);
+      expect((await SharedPreferences.getInstance()).getString('backendUrl'),
+          BackendProvider.defaultServer);
+      expect(find.text(BackendProvider.defaultServer), findsOneWidget);
+      // Using it already, the button goes; any other URL can still be typed.
+      expect(find.byKey(const Key('backend_url_use_default')), findsNothing);
     });
   });
 }

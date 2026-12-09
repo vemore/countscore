@@ -8,9 +8,11 @@
 An offline-first score tracker for card and board games. CountScore is a Flutter client —
 Android and a web PWA — that keeps every game in a local SQLite database and works with no
 network at all. Alongside it lives an optional FastAPI backend providing group sharing,
-delta-log sync and LLM-generated game commentary — **which you host yourself**. The app
-ships with no server address, so out of the box it never makes a network request; point it
-at your own server in Settings → Server if you want the connected features.
+delta-log sync and LLM-generated game commentary — **which you host yourself, or use on our
+public server**. Out of the box the app never makes a network request: the first connected
+feature you open offers the public server (`https://countscore.vemore.fr.eu.org`) on a screen naming
+it, and nothing is sent unless you accept; or point the app at your own server in
+Settings → Server.
 
 ## Features
 
@@ -232,9 +234,10 @@ scripts/deploy_web.sh --rollback  # swap the previous release back
 
 The PWA is also published on **GitHub Pages**, at `https://<owner>.github.io/<repo>/`, by
 [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml): on every push to
-`main` that touches the app, and on demand from the Actions tab. That build carries no server
-address, so it runs local-only — scores and statistics in the browser — until the visitor
-enters a server of their own in Settings → Server. It runs the same checks as
+`main` that touches the app, and on demand from the Actions tab. That build runs
+local-only — scores and statistics in the browser — until the visitor accepts the public
+server on its consent screen or enters a server of their own in Settings → Server (the
+public server must then list the Pages origin in its `CORS_ORIGINS`). It runs the same checks as
 `deploy_web.sh` (`scripts/check_web_build.sh`, `scripts/web_binaries.sh --check`) and
 publishes the privacy policy page next to it. A fork publishes at its own path: the base href
 comes from the repository name.
@@ -279,9 +282,11 @@ countscore/
 
 ## Backend
 
-The backend is **optional and self-hosted** — the app is fully usable without it, and no
-server is configured by default. There is no public CountScore instance to point at: run
-your own, and your data stays on it. It exposes:
+The backend is **optional** — the app is fully usable without it, and no server is used
+until you choose one. Run your own, and your data stays on it; or accept the public instance
+at `https://countscore.vemore.fr.eu.org`, which the developer runs with the same code, behind
+Cloudflare, and which caps each group at `GROUP_ANALYSES_PER_WEEK` (5) analyses a week. A
+self-hosted backend has no weekly cap unless its operator sets one. It exposes:
 
 | Surface | Purpose |
 |---|---|
@@ -407,9 +412,10 @@ when the committed copy differs.
 ## Privacy
 
 **No accounts, no analytics, no ads, no tracking.** By default **nothing leaves the device
-at all**: there is no server address in the app, so there is nowhere for data to go. Two
-features can send data off the device, and only after you have configured a server of your
-own — described below.
+at all**. Two features can send data off the device, and only after you have chosen a server
+— one of your own, or the developer's public server (`https://countscore.vemore.fr.eu.org`), which the
+app uses only after you accept a screen that names it. A decline sends and stores nothing,
+and an install that already has a server address, or cleared it, keeps its choice.
 
 - ✅ **No analytics, no tracking**: we don't track how you use the app.
 - ✅ **No ads**.
@@ -424,23 +430,26 @@ at any time; uninstalling removes everything permanently.
 **When data can leave your device — 1, the AI game analysis**: asking for one sends that
 game's data — game type and its scoring rules, player names, round scores and per-player
 history — plus the voice you picked and the language the app is displayed in, to the
-CountScore backend **you configured in Settings → Server**, which forwards it to an LLM
-provider to generate the commentary. Two conditions, both yours: no server configured means
-the feature is not even offered, and with one configured nothing is sent until you tap the
-button. No analysis is ever generated automatically. The result is cached locally so it is
+CountScore backend **you chose** — the public one after its consent screen, or the one you
+entered in Settings → Server — which forwards it to an LLM provider to generate the
+commentary. Two conditions, both yours: nothing is sent before you choose a server, and with
+one chosen nothing is sent until you tap the button. No analysis is ever generated automatically. The result is cached locally so it is
 generated once. For a game shared with your group, the request also carries the device's
 group token: the analysis is billed to the group's monthly AI budget, written in the group's
-language, and kept with the group on your server.
+language, and kept with the group on that server.
 
-Because the server is one you run, the data goes to infrastructure you control — and on to
-whichever LLM provider *your* server is configured to use. We operate no service on your
-behalf and receive nothing. The one exception is yours to make: **Report this commentary**
+On a server you run, the data goes to infrastructure you control — and on to whichever LLM
+provider *your* server is configured to use; we receive nothing. On the public server, the
+developer is the operator: the request passes through Cloudflare, reaches the developer's
+server and goes on to the LLM provider that server uses (AWS Bedrock, Google Gemini or
+Mistral AI); each group may generate five analyses a week there, and the app shows the date
+the limit resets. The one exception is yours to make: **Report this commentary**
 opens your own email app with a message to the developer, prefilled with the analysis text —
 we receive it only if you press send.
 
 **2, group sharing**: once you have also created or joined a group (Settings → Groups), the
 games you share — their name, type, player names and colours, round comments, scores,
-whether and when you ended them, and analysis — are uploaded to **your** server, which **stores** them with a log of every change,
+whether and when you ended them, and analysis — are uploaded to **the server you chose**, which **stores** them with a log of every change,
 and downloaded by the group's other devices. Each device of the group also sees the others'
 names (the nickname each one chose, which it can change in Settings → Groups) and when they were last seen, so a lost phone can be recognised and removed. The
 group's comment style and language, if a member changes them (Settings → Groups → Comments and
