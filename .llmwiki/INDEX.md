@@ -57,12 +57,12 @@ Load this file first. Then read only the pages your task touches.
 
 | Page | Summary | Updated |
 |---|---|---|
-| [[Deployment]] | Synology NAS, Web Station TLS, `deploy_nas.sh` (migrate, swap, verify, roll back), `deploy_web.sh`, the Pages copy of the PWA, environment | 2026-11-25 |
+| [[Deployment]] | Synology NAS, Web Station TLS, `deploy_nas.sh` (migrate, swap, verify, roll back), `deploy_web.sh`, the Pages copy of the PWA, environment | 2026-12-09 |
 | [[AgentEvals]] | `evals/run.sh`: past tasks replayed with `claude -p` in throwaway worktrees, script-checked; when to run them, skill-creator cases per skill | 2026-09-26 |
 | [[Hooks]] | What Claude Code refuses mechanically, why each rule left CLAUDE.md, recovering from a stale branch | 2026-09-19 |
 | [[Documentation]] | Which documents a change implicates (wiki, README, the three privacy documents), the wiki lint pass, the CLAUDE.md budget | 2026-09-26 |
 | [[ParallelDelivery]] | Protection on main, worktrees, cleanup, one PR per theme, serial squash merges, refinement, lanes A–D, model routing, the reviewer, "merged, not deployed", metrics | 2026-09-26 |
-| [[Security]] | Defended surfaces (the group owner among them), and the security debt that is knowingly open | 2026-11-25 |
+| [[Security]] | Defended surfaces (the group owner among them), and the security debt that is knowingly open | 2026-12-09 |
 | [[Testing]] | Unit, Drift, migration, e2e web and device, backend pytest (the adversarial sync suite among them); CI jobs and `scope`, and the extra gates | 2026-11-25 |
 | [[Release]] | Play signing, publishing through the Play API, target API, 2026 policy constraints, cadence, the pruning pass | 2026-11-25 |
 | [[StoreListing]] | The 20 store locales and their keywords, category and tags, generated icon, feature graphic and screenshots, text limits, acquisition baseline | 2026-10-04 |
