@@ -53,7 +53,11 @@ class TrustedProxyMiddleware:
         await self.app(scope, receive, send)
 
     @staticmethod
-    def _resolve(scope: Scope, peer_port: int, cloudflare: tuple = ()) -> Scope:
+    def _resolve(
+        scope: Scope,
+        peer_port: int,
+        cloudflare: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (),
+    ) -> Scope:
         headers = dict(scope["headers"])  # the proxy sets each of these once
         scope = dict(scope)
         real_ip = _parse_ip(headers.get(b"x-real-ip"))

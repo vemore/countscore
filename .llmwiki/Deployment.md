@@ -291,6 +291,7 @@ whose users run it lists `https://<owner>.github.io` in `CORS_ORIGINS` and serve
 | `PWA_DIR` | Build folder inside the container. Compose pins it to `/srv/pwa/current` | `/srv/pwa/current` |
 | `LOG_LEVEL` | | — |
 | `TRUSTED_PROXY_IPS` | Proxy addresses (CSV) whose `X-Real-IP` / `X-Forwarded-Proto` the app believes | `172.28.87.1` in prod compose, empty elsewhere |
+| `CLOUDFLARE_IP_RANGES` | Cloudflare edge CIDRs (CSV, v4 and v6); when the trusted proxy's `X-Real-IP` is in one, the client is `CF-Connecting-IP` | empty |
 | `BACKUP_AGE_RECIPIENT` | `db-backup` only: the age public key (`age1…`) every dump is encrypted to. Unset = the sidecar refuses to run and `deploy_nas.sh` refuses to deploy. Never the private key | required |
 
 ## Decisions & History
