@@ -202,7 +202,7 @@ void main() {
 
   group('Server', () {
     // The consent screen scrolls on a short phone: its buttons sit under the text.
-    Future<void> _tapConsent(WidgetTester tester, String key) async {
+    Future<void> tapConsent(WidgetTester tester, String key) async {
       await tester.ensureVisible(find.byKey(Key(key)));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key(key)));
@@ -218,14 +218,14 @@ void main() {
       await tester.tap(find.byKey(const Key('backend_url_use_default')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('server_consent_title')), findsOneWidget);
-      await _tapConsent(tester, 'server_consent_decline');
+      await tapConsent(tester, 'server_consent_decline');
       await tester.pumpAndSettle();
       expect(backend.isConfigured, isFalse);
       expect((await SharedPreferences.getInstance()).getString('backendUrl'), '');
 
       await tester.tap(find.byKey(const Key('backend_url_use_default')));
       await tester.pumpAndSettle();
-      await _tapConsent(tester, 'server_consent_accept');
+      await tapConsent(tester, 'server_consent_accept');
       await tester.pumpAndSettle();
 
       expect(backend.baseUrl, BackendProvider.defaultServer);
