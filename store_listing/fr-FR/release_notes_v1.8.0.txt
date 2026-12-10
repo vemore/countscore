@@ -1,0 +1,9 @@
+CountScore 1.8.0
+
+• Plusieurs groupes : rejoignez ou créez plusieurs groupes et passez de l'un à l'autre.
+• Serveur public facultatif pour les fonctions en ligne, uniquement après un écran qui le nomme. Votre propre serveur fonctionne toujours.
+• Limite hebdomadaire d'analyses IA par groupe.
+• Android : l'app signale une mise à jour disponible.
+• Corrections de synchronisation et petites corrections.
+
+Aucun compte requis. Rien n'est envoyé avant que vous acceptiez un serveur.
