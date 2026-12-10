@@ -228,7 +228,7 @@ and CI refuses a pull request whose committed file differs — never edit it by 
 
 ### Submission state
 
-**1.8.0 (12) is on production at 20 %** since 2026-12-10, uploaded straight to production
+**1.8.0 (12) is on production at 100 %**: uploaded at 20 % on 2026-12-10, widened to 100 % in the Console the same day after the user's test on a Pixel (updated from the installed 1.7.0, working), uploaded straight to production
 (`play_publish.py publish --track production --rollout 0.2 --commit`, no internal step); 1.7.0
 (11) stays listed as completed beside it. The store listing was published the same day with
 `listing --commit` (20 locales): its "own server" section now says the public default exists
@@ -238,7 +238,7 @@ consent screen and a weekly per-group analysis cap (#304), and the Android in-ap
 (same upload key, data kept) migrated v22 → v23 and opened on the existing games; groups, ZapZap
 and export/import were not driven. The in-app update prompt through Play is still unseen
 (`wip/todo/2026-12-09-android-does-not-offer-the-latest-version.md`): install 1.7.0 from Play,
-then watch for the banner. Not tagged yet.
+then watch for the banner. Tagged `1.8.0+12` (on the #308 merge commit), GitHub release published without assets.
 
 **Previous: 1.7.0 (11) is on production at 20 %** since 2026-11-19 (`play_publish.py publish --track
 production --promote --rollout 0.2 --commit`), promoted from internal, where it had been
