@@ -2,7 +2,7 @@
 
 > Scope: the Play Store configuration state. For the procedure, use the `release-android` skill.
 > Related: [[MobileApp]] · [[StoreListing]] · [[Testing]] · [[KnownLimits]] · [[Documentation]]
-> Updated: 2026-11-25
+> Updated: 2026-12-10
 
 ## Facts
 
@@ -228,7 +228,19 @@ and CI refuses a pull request whose committed file differs — never edit it by 
 
 ### Submission state
 
-**1.7.0 (11) is on production at 20 %** since 2026-11-19 (`play_publish.py publish --track
+**1.8.0 (12) is on production at 20 %** since 2026-12-10, uploaded straight to production
+(`play_publish.py publish --track production --rollout 0.2 --commit`, no internal step); 1.7.0
+(11) stays listed as completed beside it. The store listing was published the same day with
+`listing --commit` (20 locales): its "own server" section now says the public default exists
+(#307). It ships several groups (schema v23, #290–#294), the public default server behind a
+consent screen and a weekly per-group analysis cap (#304), and the Android in-app update prompt
+(#305). Device pass: the release APK installed over 1.7.0 with `adb install -r` on the Xiaomi
+(same upload key, data kept) migrated v22 → v23 and opened on the existing games; groups, ZapZap
+and export/import were not driven. The in-app update prompt through Play is still unseen
+(`wip/todo/2026-12-09-android-does-not-offer-the-latest-version.md`): install 1.7.0 from Play,
+then watch for the banner. Not tagged yet.
+
+**Previous: 1.7.0 (11) is on production at 20 %** since 2026-11-19 (`play_publish.py publish --track
 production --promote --rollout 0.2 --commit`), promoted from internal, where it had been
 committed the same day. 1.6.0 (10), at 100 %, stays listed as the completed production release
 beside it until 1.7.0 is widened. The store listing was not touched.
