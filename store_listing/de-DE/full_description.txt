@@ -30,16 +30,16 @@ PERFEKT FÜR
 
 Spieleabende in der Familie, Kartenturniere, Brettspielrunden, Schule und Urlaub. Wird um Punkte gespielt, zählt CountScore sie.
 
-FÜR FORTGESCHRITTENE: EUER EIGENER SERVER (OPTIONAL)
+VERBUNDENE FUNKTIONEN (OPTIONAL)
 
-Zwei Funktionen gehen über das Gerät hinaus und brauchen beide einen Server, den ihr selbst betreibt — aus dem quelloffenen Code des Projekts. CountScore bringt keine Adresse mit: Sie bleiben aus, bis ihr unter Einstellungen → Server eine eintragt.
+Ihr könnt CountScore jeden Tag ohne Konto, ohne Verbindung und ohne Weitergabe persönlicher Daten nutzen. Zwei optionale Funktionen brauchen einen Server: einen, den ihr selbst aus dem quelloffenen Code betreibt (Einstellungen → Server), oder den öffentlichen Server, der standardmäßig angeboten wird. Nichts wird gesendet, bis ihr eine davon öffnet und einen Bildschirm bestätigt, der den Server und die empfangenen Daten nennt.
 
 - Gruppen-Freigabe: Gruppe erstellen oder mit Einladungscode beitreten. Freigegebene Partien erscheinen auf den anderen Telefonen der Gruppe, offline eingetragene Punkte holen bei Verbindung auf. Nicht freigegebene Partien bleiben auf dem Gerät.
-- KI-Analyse: ein geschriebener Kommentar zu jeder beendeten Partie, in einem von neun Stilen und in eurer Sprache. Punkte, Spielernamen und Rundenkommentare gehen dafür an euren Server, der ein KI-Modell darum bittet. Nichts wird ohne Tippen auf die Schaltfläche gesendet, und "Diesen Kommentar melden" meldet einen schlechten per E-Mail.
+- KI-Analyse: ein geschriebener Kommentar zu jeder beendeten Partie, in einem von neun Stilen und in eurer Sprache. Punkte, Spielernamen und Rundenkommentare gehen dafür an den Server, der ein KI-Modell darum bittet. Nichts wird ohne Tippen auf die Schaltfläche gesendet, und "Diesen Kommentar melden" meldet einen schlechten per E-Mail.
 
 DATENSCHUTZ, KLAR GESAGT
 
-Kein Konto, keine Werbung, keine Nutzungsstatistik, kein Tracking. Die Play-Datensicherheitskarte nennt drei Datenarten; das sind sie wirklich: Spielernamen und Spielinhalte werden nur übertragen, wenn ihr eine Analyse anfordert oder eine Partie mit eurer Gruppe teilt, und die "Geräte-ID" ist ein zufälliges Token, das euer eigener Server beim Gruppenbeitritt vergibt — keine Hardware-, keine Werbe-ID, mit keiner Identität verknüpft. Ohne eingerichteten Server stellt die App keine einzige Netzwerkanfrage. CountScore ist quelloffen (MIT-Lizenz): Alles davon lässt sich im Code nachlesen.
+Kein Konto, keine Werbung, keine Nutzungsstatistik, kein Tracking. Die Play-Datensicherheitskarte nennt drei Datenarten; das sind sie wirklich: Spielernamen und Spielinhalte werden nur übertragen, wenn ihr eine Analyse anfordert oder eine Partie mit eurer Gruppe teilt, und die "Geräte-ID" ist ein zufälliges Token, das der von euch gewählte Server beim Gruppenbeitritt vergibt — keine Hardware-, keine Werbe-ID, mit keiner Identität verknüpft. Bis ihr einen Server akzeptiert, stellt die App keine einzige Netzwerkanfrage. CountScore ist quelloffen (MIT-Lizenz): Alles davon lässt sich im Code nachlesen.
 
 KOSTENLOS
 

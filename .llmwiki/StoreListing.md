@@ -4,7 +4,7 @@
 > assets behind it. The Console walkthrough is `PUBLISHING.md`; the publishing mechanism is
 > [[Release]] and the `release-android` skill.
 > Related: [[Release]] · [[I18n]] · [[Documentation]] · [[KnownLimits]]
-> Updated: 2026-10-10
+> Updated: 2026-12-10
 
 ## Facts
 
@@ -310,6 +310,16 @@ are a handful of installs, so percentages swing on one or two. Re-check:
 | "Score Pad – board game tracker" | 1 K+ | 4.5 (33) | — | Title and description packed with keywords |
 
 ## Decisions & History
+
+- **The listing says the default server exists (2026-12-10).** Since #304 the app offers a
+  public default server behind a consent screen, so "ships no address / needs a server you host /
+  no network request without one" was false in all 20 `full_description.txt`. The section is now
+  "Connected features (optional)": usable with no account, no connection and no personal data;
+  the two online features need a server — your own (Settings → Server) or the default one —
+  and nothing is sent before the consent screen. No URL in the listing (the policy has it).
+  The twenty were rewritten by Sonnet from the en-US/fr-FR text and checked on form only;
+  short phrases elsewhere were cut to stay under 4 000 characters. Not live until
+  `play_publish.py listing --commit`.
 
 - **`ASSET_REQUIREMENTS.md` is Play's image limits and nothing else (2026-09-24).** The last
   of the November 2025 asset documents still asked the reader to pick a brand colour
