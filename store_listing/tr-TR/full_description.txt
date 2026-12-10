@@ -30,16 +30,16 @@ MÜKEMMEL OLAN
 
 Aile oyun akşamları, kart turnuvaları, masa oyunu kulüpleri, okul ve tatil etkinlikleri ya da arkadaşlarla uzun bir akşam. Puanlar için oynanıyorsa, CountScore onları sayar.
 
-İLERİ DÜZEY: KENDİN SERVERİ (İSTEĞE BAĞLI)
+BAĞLANTILI ÖZELLİKLER (İSTEĞE BAĞLI)
 
-İki özellik cihazın ötesine uzanır ve her ikisi de açık kaynaklı depodaki koddan kendinin barındırdığı bir sunucuya ihtiyaç duyar. CountScore hiçbir adres ile gelmez, bu yüzden Ayarlar → Sunucu'da bir adres yazana kadar kapalı kalır.
+CountScore'u her gün hesap olmadan, bağlantı olmadan ve hiçbir kişisel veri paylaşmadan kullanabilirsin. İki isteğe bağlı özellik bir sunucu gerektirir: açık kaynaklı koddan kendinin barındırdığı bir sunucu (Ayarlar → Sunucu) ya da varsayılan olarak sunulan herkese açık sunucu. Bunlardan birini açıp sunucuyu ve neleri aldığını belirten bir ekranı kabul edene kadar hiçbir şey gönderilmez.
 
 - Grup Paylaşımı: bir grup oluştur veya bir davet kodu ile katıl ve paylaştığın oyunlar grubun diğer telefonlarında görünür. Çevrimdışıda giren puanlar bağlantı geri geldiğinde eşitlenir. Paylaşmadığın oyunlar cihazda kalır.
-- Yapay Zeka Analizi: biten her oyun için dokuz sesden birinde ve kendi dilin de yazılı bir yorum. Bu oyunun puanları, oyuncu adları ve tur yorumları sunucuna gönderilir ve bir yapay zeka modeli tarafından yazılır. Butona dokunmadan hiçbir şey gönderilmez ve "Bu Yorumu Bildir" kötü bir tanesini e-posta ile bayraklandırır.
+- Yapay Zeka Analizi: biten her oyun için dokuz sesden birinde ve kendi dilin de yazılı bir yorum. Bu oyunun puanları, oyuncu adları ve tur yorumları sunucuya gönderilir ve bir yapay zeka modeli tarafından yazılır. Butona dokunmadan hiçbir şey gönderilmez ve "Bu Yorumu Bildir" kötü bir tanesini e-posta ile bayraklandırır.
 
 GİZLİLİK, AÇIKÇA BELİRTİLDİ
 
-Hesap yok, reklam yok, analitik yok, izleme yok. Play Veri Güvenliği kartı üç veri türünü listeler, işte gerçekten nelerdir: oyuncu adları ve oyun içeriği sadece analiz istediğinde veya oyunu grubunla paylaştığında gözönüne alınır ve "cihaz kimliği" kendi sunucunun gruba katıldığında verdiği rastgele bir jetondur — bir donanım tanımlayıcısı değil, bir reklam tanımlayıcısı değil, hiçbir kimlikle bağlantılı değil. Sunucu yapılandırılmamışsa uygulama hiç ağ isteği yapamamış. CountScore MIT lisansı altında açık kaynaktır, bu yüzden her kelime kodda kontrol edilebilir.
+Hesap yok, reklam yok, analitik yok, izleme yok. Play Veri Güvenliği kartı üç veri türünü listeler, işte gerçekten nelerdir: oyuncu adları ve oyun içeriği sadece analiz istediğinde veya oyunu grubunla paylaştığında gözönüne alınır ve "cihaz kimliği" seçtiğin sunucunun gruba katıldığında verdiği rastgele bir jetondur — bir donanım tanımlayıcısı değil, bir reklam tanımlayıcısı değil, hiçbir kimlikle bağlantılı değil. Bir sunucuyu kabul edene kadar uygulama hiç ağ isteği yapmaz. CountScore MIT lisansı altında açık kaynaktır, bu yüzden her kelime kodda kontrol edilebilir.
 
 TAMAMEN ÜCRETSİZ
 

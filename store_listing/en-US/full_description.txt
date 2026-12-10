@@ -30,16 +30,16 @@ PERFECT FOR
 
 Family game nights, card tournaments, board game clubs, school and holiday activities, or a long evening with friends. If it is played for points, CountScore counts them.
 
-ADVANCED: YOUR OWN SERVER (OPTIONAL)
+CONNECTED FEATURES (OPTIONAL)
 
-Two features reach beyond the device, and both need a server you host yourself from the open-source code in the repository. CountScore ships with no address for one, so they stay switched off until you type one in Settings → Server.
+You can use CountScore every day with no account, no connection and no personal data shared. Two optional features need a server: one you host yourself from the open-source code (Settings → Server), or the public server offered by default. Nothing is sent until you open one of them and accept a screen naming the server and what it receives.
 
 - Group sharing: create a group or join one with an invite code, and the games you choose to share turn up on the other phones of the group. Scores entered offline catch up when the connection comes back. Games you do not share stay on your device.
-- AI analysis: a written commentary on any finished game, in one of nine voices and in your own language. That game's scores, player names and round comments are sent to your server, which has an AI model write it. It runs only when you tap the button, and "Report this commentary" flags a bad one by email.
+- AI analysis: a written commentary on any finished game, in one of nine voices and in your own language. That game's scores, player names and round comments are sent to the server, which has an AI model write it. It runs only when you tap the button, and "Report this commentary" flags a bad one by email.
 
 PRIVACY, STATED PLAINLY
 
-No account, no advertising, no analytics, no tracking. The Play Data Safety card lists three kinds of data, so here is what they really are: player names and game content travel only when you ask for an analysis or share a game with your group, and the "device ID" is a random token your own server issues when you join a group — not a hardware identifier, not an advertising identifier, not linked to any identity. Configure no server and the app makes no network request at all. The full policy is linked on this page, and CountScore is open source under the MIT licence, so every word of this can be checked in the code.
+No account, no advertising, no analytics, no tracking. The Play Data Safety card lists three kinds of data, so here is what they really are: player names and game content travel only when you ask for an analysis or share a game with your group, and the "device ID" is a random token the server you chose issues when you join a group — not a hardware identifier, not an advertising identifier, not linked to any identity. Until you accept a server, the app makes no network request at all. The full policy is linked on this page, and CountScore is open source under the MIT licence, so every word of this can be checked in the code.
 
 COMPLETELY FREE
 

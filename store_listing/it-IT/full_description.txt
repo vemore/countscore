@@ -1,4 +1,4 @@
-CountScore è un segnapunti e contatore di punti per le tue partite di carte e giochi da tavolo. Qualunque gioco tu stia giocando, conta i punti.
+CountScore è un segnapunti e contatore di punti per le tue partite di carte e giochi da tavolo.
 
 Sostituisce il foglio di carta: aggiungi i tuoi giocatori, inserisci i punti mano dopo mano, i totali e la classifica si aggiornano da soli.
 
@@ -8,7 +8,7 @@ CountScore non è l'app ufficiale di nessuno — è un carnet di punti per i gio
 
 Funziona per le tue partite di Skyjo, Uno, Belote, Coinche, Tarocchi, Rami e Presidente. Funziona per Scrabble, Bridge, Yahtzee, Phase 10 e Flip 7. Per le serate di giochi da tavolo: Mille Bornes, Rummikub, 6 nimmt!, Qwirkle, Farkle, ZapZap. Per giochi italiani come Scopa, Briscola, Tressette e Burraco.
 
-Se il tuo gioco non è in questo elenco, crealo in pochi secondi: un nome, un colore, un'icona e se vince il punteggio più alto o più basso. Qualunque cosa si giochi a punti si adatta.
+Se il tuo gioco non è in questo elenco, crealo in pochi secondi: un nome, un colore, un'icona e se vince il punteggio più alto o più basso.
 
 UN CARNET DI PUNTI CHE SEGUE LE TUE REGOLE
 
@@ -20,26 +20,26 @@ I giocatori valgono per tutte le partite, così le loro statistiche li seguono d
 
 STORICO COMPLETO DEL GIOCO
 
-Ogni partita finita conserva il suo carnet di punti. Riaprilo per vedere chi ha segnato cosa in quale mano, e risolvi "chi ha vinto l'ultima volta?" con il carnet, non dalla memoria.
+Ogni partita finita conserva il suo carnet di punti. Riaprilo per vedere chi ha segnato cosa in quale mano, e risolvi "chi ha vinto l'ultima volta?" con il carnet.
 
 NESSUNA CONNESSIONE SERVE PER CONTARE I PUNTI
 
-Le tue partite vivono nel database del telefono. Contare i punti, aggiungere giocatori, leggere statistiche e consultare la cronologia funzionano in modalità aereo — in giardino, in treno, in campeggio, in una baita senza segnale.
+Le tue partite vivono nel database del telefono. Contare i punti, aggiungere giocatori, leggere statistiche e consultare la cronologia funzionano in modalità aereo — in treno, in campeggio, in una baita senza segnale.
 
 PERFETTO PER
 
-Serate di giochi in famiglia, tornei di carte, club di giochi da tavolo, attività scolastiche, vacanze, o una lunga serata con amici. Se si gioca a punti, CountScore li conta.
+Serate di giochi in famiglia, tornei di carte, club di giochi da tavolo, attività scolastiche, vacanze. Se si gioca a punti, CountScore li conta.
 
-AVANZATE: TUO PROPRIO SERVER (OPZIONALE)
+FUNZIONI CONNESSE (OPZIONALE)
 
-Due funzioni vanno oltre il dispositivo e richiedono un server che tu ospiti dal codice open source del repository. CountScore non ha alcun indirizzo incorporato, quindi rimangono disabilitate finché non ne inserisci uno in Impostazioni → Server.
+Puoi usare CountScore ogni giorno senza account, senza connessione e senza condividere dati personali. Due funzioni facoltative richiedono un server: uno che ospiti tu dal codice open source (Impostazioni → Server), oppure il server pubblico offerto per impostazione predefinita. Nulla viene inviato finché non ne apri una e non accetti una schermata che indica il server e ciò che riceve.
 
 - Condivisione di gruppo: crea un gruppo o iscriviti con un codice di invito, e le partite che condividi appaiono sui telefoni degli altri membri. I punti inseriti offline si sincronizzano al ritorno della connessione. Le partite non condivise rimangono sul tuo dispositivo.
-- Analisi IA: un commento scritto di qualunque partita terminata, in una di nove voci e nella tua lingua. I punteggi, i nomi dei giocatori e i commenti della mano vanno al tuo server, che li usa per far scrivere un commento da un modello di IA. Nulla viene inviato senza che tu premi il pulsante, e "Segnala questo commento" contrassegna uno cattivo via email.
+- Analisi IA: un commento scritto di qualunque partita terminata, in una di nove voci e nella tua lingua. I punteggi, i nomi dei giocatori e i commenti della mano vanno al server, che li usa per far scrivere un commento da un modello di IA. Nulla viene inviato senza che tu premi il pulsante, e "Segnala questo commento" contrassegna uno cattivo via email.
 
 PRIVACY, DETTO CHIARAMENTE
 
-Nessun account, nessuna pubblicità, nessuna analittica, nessun tracciamento. La scheda Sicurezza dei dati di Play elenca tre tipi di dati: i nomi dei giocatori e il contenuto della partita viaggiano solo quando chiedi un'analisi o condividi una partita con il tuo gruppo, e l'"ID dispositivo" è un token casuale che il tuo server emette quando ti unisci a un gruppo — non un identificatore hardware, non un identificatore pubblicitario, non collegato a nessuna identità. Senza server configurato, l'app non fa alcuna richiesta di rete. CountScore è open source sotto licenza MIT, quindi tutto può essere verificato nel codice.
+Nessun account, nessuna pubblicità, nessuna analittica, nessun tracciamento. La scheda Sicurezza dei dati di Play elenca tre tipi di dati: i nomi dei giocatori e il contenuto della partita viaggiano solo quando chiedi un'analisi o condividi una partita con il tuo gruppo, e l'"ID dispositivo" è un token casuale che il server che hai scelto emette quando ti unisci a un gruppo — non un identificatore hardware, non un identificatore pubblicitario, non collegato a nessuna identità. Finché non accetti un server, l'app non fa alcuna richiesta di rete. CountScore è open source sotto licenza MIT, quindi tutto può essere verificato nel codice.
 
 COMPLETAMENTE GRATUITO
 

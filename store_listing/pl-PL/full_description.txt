@@ -30,16 +30,16 @@ IDEALNE NA
 
 Wieczory gier rodzinnych, turnieje kartowe, kluby gier planszowych, zajęcia szkolne i wakacyjne, długi wieczór z przyjaciółmi. Jeśli gra się na punkty, CountScore je liczy.
 
-ZAAWANSOWANE: TWÓJ WŁASNY SERWER (OPCJONALNIE)
+FUNKCJE POŁĄCZONE (OPCJONALNIE)
 
-Dwie możliwości sięgają poza telefon i obie wymagają serwera, który sam hostasz z kodu open-source z repozytorium. CountScore nie dołącza adresu — pozostają wyłączone, aż wpiszesz jeden w Ustawienia → Serwer.
+Z CountScore możesz korzystać codziennie bez konta, bez połączenia i bez udostępniania danych osobowych. Dwie opcjonalne funkcje wymagają serwera: własnego, który sam hostasz z kodu open-source (Ustawienia → Serwer), albo publicznego serwera oferowanego domyślnie. Nic nie jest wysyłane, dopóki nie otworzysz jednej z nich i nie zaakceptujesz ekranu z nazwą serwera i danymi, które otrzymuje.
 
 - Udostępnianie grupy: utwórz grupę lub dołącz za kodem zaproszenia, a gry, które udostępnisz, pojawiają się na innych telefonach grupy. Punkty wpisane offline synchronizują się, gdy połączenie wróci. Gry, których nie udostępniasz, zostają na urządzeniu.
-- Analiza AI: napisany komentarz do każdej skończonej gry, w jednym z dziewięciu głosów i w twoim języku. Wyniki, imiona graczy i uwagi rundy idą na twój serwer, gdzie model AI je pisze. Nic się nie wysyła bez kliknięcia przycisku, a „Zgłoś ten komentarz" powiadamia e-mailem.
+- Analiza AI: napisany komentarz do każdej skończonej gry, w jednym z dziewięciu głosów i w twoim języku. Wyniki, imiona graczy i uwagi rundy idą na serwer, gdzie model AI je pisze. Nic się nie wysyła bez kliknięcia przycisku, a „Zgłoś ten komentarz" powiadamia e-mailem.
 
 PRYWATNOŚĆ, JASNO POWIEDZIANA
 
-Bez konta, bez reklam, bez analityki, bez śledzenia. Karta Bezpieczeństwa Danych Play wymieniła trzy kategorie; oto co to są naprawdę: imiona graczy i zawartość gry przechodzą tylko, gdy poprosisz o analizę lub udostępnisz grę grupie, a „ID urządzenia" to losowy token, który twój serwer wydaje przy dołączeniu do grupy — nie ID sprzętu, nie ID reklamy, nie powiązane z żadną tożsamością. Bez serwera apka nie wysyła żadnego żądania sieciowego. CountScore jest open source na licencji MIT, każde słowo można sprawdzić w kodzie.
+Bez konta, bez reklam, bez analityki, bez śledzenia. Karta Bezpieczeństwa Danych Play wymieniła trzy kategorie; oto co to są naprawdę: imiona graczy i zawartość gry przechodzą tylko, gdy poprosisz o analizę lub udostępnisz grę grupie, a „ID urządzenia" to losowy token, który wybrany przez ciebie serwer wydaje przy dołączeniu do grupy — nie ID sprzętu, nie ID reklamy, nie powiązane z żadną tożsamością. Dopóki nie zaakceptujesz serwera, apka nie wysyła żadnego żądania sieciowego. CountScore jest open source na licencji MIT, każde słowo można sprawdzić w kodzie.
 
 CAŁKOWICIE DARMOWE
 

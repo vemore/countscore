@@ -30,16 +30,16 @@ PERFEITO PARA
 
 Noites de jogos em família, torneios de cartas, clubes de jogos de tabuleiro, escola e férias. Se o jogo tem pontos, o CountScore conta.
 
-AVANÇADO: O SEU PRÓPRIO SERVIDOR (OPCIONAL)
+RECURSOS CONECTADOS (OPCIONAL)
 
-Duas funções vão além do aparelho e ambas exigem um servidor hospedado por você, a partir do código aberto do projeto. O CountScore não traz endereço nenhum: elas ficam desligadas até você digitar um em Configurações → Servidor.
+Você pode usar o CountScore todos os dias sem conta, sem conexão e sem compartilhar dados pessoais. Duas funções opcionais precisam de um servidor: um hospedado por você a partir do código aberto (Configurações → Servidor) ou o servidor público oferecido por padrão. Nada é enviado até você abrir uma delas e aceitar uma tela que informa o servidor e o que ele recebe.
 
 - Compartilhamento em grupo: crie um grupo ou entre em um com código de convite, e as partidas que você escolher compartilhar aparecem nos outros telefones do grupo; o que foi lançado offline sincroniza quando a conexão volta. As partidas não compartilhadas ficam no seu aparelho.
-- Análise IA: peça um comentário escrito de qualquer partida encerrada, em um dos nove tons, em seu idioma. Para isso, as pontuações, os nomes dos jogadores e os comentários de rodada são enviados ao seu servidor, que pede a um modelo de IA para redigir. Nada sai sem você tocar no botão, e "Denunciar este comentário" avisa por e-mail.
+- Análise IA: peça um comentário escrito de qualquer partida encerrada, em um dos nove tons, em seu idioma. Para isso, as pontuações, os nomes dos jogadores e os comentários de rodada são enviados ao servidor, que pede a um modelo de IA para redigir. Nada sai sem você tocar no botão, e "Denunciar este comentário" avisa por e-mail.
 
 PRIVACIDADE, DITA COM CLAREZA
 
-Sem conta, sem publicidade, sem estatísticas de uso, sem rastreamento. O cartão de Segurança dos Dados do Play lista três categorias; é isto que elas são de verdade: os nomes dos jogadores e o conteúdo das partidas só circulam se você pedir uma análise ou compartilhar uma partida com o seu grupo, e o "identificador do dispositivo" é um token aleatório que o seu próprio servidor emite ao entrar num grupo — não é identificador de hardware nem de publicidade, e não está ligado a identidade nenhuma. Sem servidor configurado, o app não faz uma única requisição de rede. O CountScore é de código aberto (licença MIT): dá para conferir tudo isso no código.
+Sem conta, sem publicidade, sem estatísticas de uso, sem rastreamento. O cartão de Segurança dos Dados do Play lista três categorias; é isto que elas são de verdade: os nomes dos jogadores e o conteúdo das partidas só circulam se você pedir uma análise ou compartilhar uma partida com o seu grupo, e o "identificador do dispositivo" é um token aleatório que o servidor escolhido por você emite ao entrar num grupo — não é identificador de hardware nem de publicidade, e não está ligado a identidade nenhuma. Até você aceitar um servidor, o app não faz uma única requisição de rede. O CountScore é de código aberto (licença MIT): dá para conferir tudo isso no código.
 
 TOTALMENTE GRÁTIS
 
