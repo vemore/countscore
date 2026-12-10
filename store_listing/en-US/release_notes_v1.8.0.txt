@@ -1,0 +1,9 @@
+CountScore 1.8.0
+
+• Several groups: join or create more than one group and switch between them.
+• Optional public server: online features can use the server we offer, only after you accept a screen that names it. Your own server still works.
+• A weekly limit on AI analyses per group.
+• Android: the app tells you when an update is available.
+• Sync fixes, smaller fixes.
+
+No account needed. Nothing is sent until you accept a server.
