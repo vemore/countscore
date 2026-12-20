@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from app import __version__
 from app.config import get_settings
 from app.routes import comments, groups, sync
+from app.services.access_log import AccessLogMiddleware, setup_access_log
 from app.services.llm import get_llm_provider
 from app.services.notify import close_broker
 from app.services.trusted_proxy import TrustedProxyMiddleware
@@ -87,6 +88,7 @@ async def lifespan(app: FastAPI):
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+    setup_access_log()
     yield
     await close_broker()
 
@@ -197,10 +199,17 @@ def create_app() -> FastAPI:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
-    # Added last, so it runs first: every middleware and route after it, the rate limits
-    # included, sees the client address the trusted proxy vouched for.
+    # Added before the access log, so it runs right after it: every middleware and route after
+    # it, the rate limits included, sees the client address the trusted proxy vouched for.
     app.add_middleware(
         TrustedProxyMiddleware,
+        trusted_ips=settings.trusted_proxy_ips_list,
+        cloudflare_ranges=settings.cloudflare_ip_ranges_list,
+    )
+    # Added after it, so outermost: it sees the raw TCP peer, times the whole stack, and logs
+    # the answer of every middleware below it. Read-only: it never touches the scope.
+    app.add_middleware(
+        AccessLogMiddleware,
         trusted_ips=settings.trusted_proxy_ips_list,
         cloudflare_ranges=settings.cloudflare_ip_ranges_list,
     )

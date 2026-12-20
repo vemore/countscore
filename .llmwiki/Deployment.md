@@ -2,7 +2,7 @@
 
 > Scope: production topology and environment. For the procedure, use the `backend-deploy` skill.
 > Related: [[Backend]] · [[Security]] · [[Web]] · [[LlmProviders]]
-> Updated: 2026-12-09
+> Updated: 2026-12-20
 
 ## Facts
 
@@ -105,7 +105,7 @@ publishes its address, whatever the other one does.
 
 The first deploy after the subnet was pinned needed `docker compose down && docker compose up
 -d` on the NAS (Compose will not change an existing network's IPAM). Verify from outside,
-since access logs are off (`uvicorn.access` at WARNING in `app/main.py`): four `POST
+(uvicorn's own access log is off, `uvicorn.access` at WARNING in `app/main.py`; the API's own is below): four `POST
 /groups/join` with a bogus `share_token` and a different `X-Forwarded-For` each must answer
 `404, 404, 404, 429` — four `404`s mean a client-written header is believed again. Then one
 bogus join from the NAS itself to `http://127.0.0.1:8087` (peer: the gateway, no `X-Real-IP`)
@@ -117,6 +117,16 @@ must answer `404`: a `429` there means every caller shares the gateway's bucket,
 > `X-Forwarded-For`. It does not set that header at all, so uvicorn took the client's value:
 > the check above answered `404` four times on the first production deploy. Replaced the same
 > day by `fix/trust-x-real-ip`.
+
+**Access log.** One logfmt line per request on stdout (`docker logs`), written by
+`AccessLogMiddleware` (`app/services/access_log.py`), outermost: `ts= ip= method= path=
+status= duration_ms=`. `ip` is `CF-Connecting-IP` (only when `X-Real-IP` is in
+`CLOUDFLARE_IP_RANGES`, so that variable must be set for Cloudflare visitors to show their own
+address), else `X-Real-IP`, else the last `X-Forwarded-For` hop that is not a trusted proxy,
+else the peer; headers are read only from a `TRUSTED_PROXY_IPS` peer
+(`log_client_ip` in `app/services/trusted_proxy.py`). The line never holds the query string,
+a header or a body. It is a log only: the rate limiters still use `request.client.host`.
+`backend/tests/test_access_log.py`.
 
 Dev uses `docker-compose.yml` (no TLS, local Postgres): `docker compose up -d` — db plus
 api on 8000 plus the backup sidecar.
@@ -418,3 +428,8 @@ origin, or the Pages PWA's first connected request fails.
   than in the image every self-hoster runs; empty keeps the header unread. `CF-Connecting-IP`
   is believed only when Web Station's own `X-Real-IP` is an edge, so a direct caller cannot
   pick its bucket by writing that header.
+- **An access log of our own, with its own address resolution (2026-12-20).** uvicorn's
+  log shows the Docker gateway and ignores `CF-Connecting-IP`, and `exposure-watch` needs
+  the real client. `X-Forwarded-For` is read as a last fallback there, and only there: the
+  rate limiter still never reads it, since a log line a client could forge does no harm that
+  a rate-limit bucket it could choose would.

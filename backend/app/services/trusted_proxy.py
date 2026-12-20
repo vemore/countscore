@@ -79,3 +79,51 @@ def _parse_ip(raw: bytes | None) -> ipaddress.IPv4Address | ipaddress.IPv6Addres
     with contextlib.suppress(ValueError):
         return ipaddress.ip_address((raw or b"").decode("latin1").strip())
     return None
+
+
+def log_client_ip(
+    peer: str,
+    headers: list[tuple[bytes, bytes]],
+    trusted_ips: frozenset[str],
+    cloudflare: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (),
+) -> str:
+    """The address to write in the access log. Never used to rate-limit or to authorise.
+
+    Same trust rule as ``TrustedProxyMiddleware``: no header is read unless the TCP peer is
+    one of ``trusted_ips``. From such a peer, in order: ``CF-Connecting-IP`` (only when the
+    vouched-for ``X-Real-IP`` is a Cloudflare edge, as above), ``X-Real-IP``, then the last
+    ``X-Forwarded-For`` hop that is not itself a trusted proxy. That last fallback is the one
+    that can be client-written (Web Station does not set the header), which is why the
+    rate limiter never reads it; it only applies when no ``X-Real-IP`` arrived, i.e. a call
+    made on the NAS itself. Otherwise the peer.
+    """
+    if peer not in trusted_ips:
+        return _normalise(peer)
+    by_name: dict[bytes, list[bytes]] = {}
+    for name, value in headers:
+        by_name.setdefault(name.lower(), []).append(value)
+    real_ip = _parse_ip(by_name.get(b"x-real-ip", [None])[-1])
+    if real_ip is not None:
+        if any(real_ip in net for net in cloudflare):
+            cf = _parse_ip(by_name.get(b"cf-connecting-ip", [None])[-1])
+            return _normalise(str(cf or real_ip))
+        return _normalise(str(real_ip))
+    hops = b",".join(by_name.get(b"x-forwarded-for", [])).decode("latin1").split(",")
+    for raw in reversed(hops):
+        hop = _parse_ip(raw.encode("latin1"))
+        if hop is None:
+            break  # garbage: nothing further left can be vouched for
+        if str(hop) not in trusted_ips:
+            return _normalise(str(hop))
+    return _normalise(peer)
+
+
+def _normalise(host: str) -> str:
+    """Canonical text form; an IPv4-mapped IPv6 address is shown as the IPv4 it carries."""
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return "unknown"  # never echo a value that is not an address into a log line
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return str(addr.ipv4_mapped)
+    return str(addr)
