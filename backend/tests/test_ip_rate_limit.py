@@ -207,7 +207,7 @@ async def test_forwarded_proto_sets_the_websocket_scheme():
 
 
 def test_create_app_runs_the_trusted_proxy_middleware_first(monkeypatch):
-    """Outermost, so the rate limits — and every other middleware — see the real client."""
+    """Right inside the access log, so the rate limits and every other middleware see the client."""
     from app.main import create_app
     from app.services.trusted_proxy import TrustedProxyMiddleware
 
@@ -215,7 +215,7 @@ def test_create_app_runs_the_trusted_proxy_middleware_first(monkeypatch):
     monkeypatch.setattr(get_settings(), "cloudflare_ip_ranges", " 173.245.48.0/20 ,")
     app = create_app()
 
-    first = app.user_middleware[0]
+    first = app.user_middleware[1]  # [0] is the access log, which only reads
     assert first.cls is TrustedProxyMiddleware
     assert first.kwargs == {
         "trusted_ips": [GATEWAY, "10.0.0.1"],
