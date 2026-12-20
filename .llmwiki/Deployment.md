@@ -120,12 +120,16 @@ must answer `404`: a `429` there means every caller shares the gateway's bucket,
 
 **Access log.** One logfmt line per request on stdout (`docker logs`), written by
 `AccessLogMiddleware` (`app/services/access_log.py`), outermost: `ts= ip= method= path=
-status= duration_ms=`. `ip` is `CF-Connecting-IP` (only when `X-Real-IP` is in
+status= duration_ms= host= cf=`. `ip` is `CF-Connecting-IP` (only when `X-Real-IP` is in
 `CLOUDFLARE_IP_RANGES`, so that variable must be set for Cloudflare visitors to show their own
 address), else `X-Real-IP`, else the last `X-Forwarded-For` hop that is not a trusted proxy,
 else the peer; headers are read only from a `TRUSTED_PROXY_IPS` peer
 (`log_client_ip` in `app/services/trusted_proxy.py`). The line never holds the query string,
-a header or a body. It is a log only: the rate limiters still use `request.client.host`.
+a header or a body, bar two: `host` (the `Host` header, lower-case, no port, so the entry
+hostname — Cloudflare or direct — can be counted) and `cf` (1 when a `CF-Connecting-IP` header
+came at all, written by anyone on the direct hostname). A 401, a refused WebSocket ticket, a
+bad `share_token` or a 429 also writes a WARNING line `ts= ip= event=auth_fail|rate_limit
+reason=<short code> path=`, the code set by `mark_refusal`; never a token or device id. It is a log only: the rate limiters still use `request.client.host`.
 `backend/tests/test_access_log.py`.
 
 Dev uses `docker-compose.yml` (no TLS, local Postgres): `docker compose up -d` — db plus

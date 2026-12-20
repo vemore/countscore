@@ -45,6 +45,7 @@ from app.schemas.groups import (
     UpdateGroupSettings,
     UsagePayload,
 )
+from app.services.access_log import mark_refusal
 from app.services.budget import current_period
 from app.services.ip_rate_limiter import check_ip_rate_limit, client_ip
 
@@ -172,6 +173,7 @@ def _enforce_group_rate_limit(request: Request, response: Response) -> None:
         per_hour=settings.group_rl_per_hour,
     )
     if not dec.allowed:
+        mark_refusal(request, "ip")
         response.headers["Retry-After"] = str(dec.retry_after_seconds)
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -227,6 +229,7 @@ async def join_group(
     result = await session.execute(select(Group).where(col(Group.share_token) == body.share_token))
     group = result.scalar_one_or_none()
     if group is None:
+        mark_refusal(request, "share_token")
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown share token")
 
     device_id = uuid.uuid4()
