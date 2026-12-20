@@ -84,6 +84,7 @@ from app.schemas.sync import (
     PushResponse,
     WsTicketResponse,
 )
+from app.services.access_log import mark_refusal
 from app.services.delta_bounds import check_payload as check_payload_bounds
 from app.services.ip_rate_limiter import check_ip_rate_limit
 from app.services.notify import listen_for_group, notify_new_seq
@@ -784,6 +785,7 @@ async def stream(websocket: WebSocket, ticket: str = Query(default="")) -> None:
     """
     redeemed = consume_ws_ticket(ticket)
     if redeemed is None:
+        mark_refusal(websocket, "ws_ticket")
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     device_id, group_id = redeemed

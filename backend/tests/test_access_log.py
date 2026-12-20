@@ -11,9 +11,10 @@ from app.services.access_log import LOGGER_NAME, AccessLogMiddleware, setup_acce
 
 GATEWAY = "172.28.87.1"
 CF_RANGES = ["173.245.48.0/20", "2400:cb00::/32"]
+_BOGUS_SHARE = "00000000-0000-0000-0000-000000000000"
 LINE = re.compile(
     r"^ts=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z ip=(?P<ip>\S+) method=(?P<method>\S+) "
-    r"path=(?P<path>\S+) status=(?P<status>\d+) duration_ms=\d+\.\d$"
+    r"path=(?P<path>\S+) status=(?P<status>\d+) duration_ms=\d+\.\d host=\S+ cf=[01]$"
 )
 
 
@@ -71,6 +72,7 @@ async def _call(
 
 
 def _only(lines: list[str]) -> dict[str, str]:
+    lines = [x for x in lines if " event=" not in x]
     assert len(lines) == 1, lines
     m = LINE.match(lines[0])
     assert m, lines[0]
@@ -257,3 +259,141 @@ def test_setup_is_idempotent_and_writes_to_stdout(capsys):
             if h not in before:
                 logger.removeHandler(h)
         logger.propagate = True
+
+
+# --- host= and cf= ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("countscore.vemore.fr.eu.org", "countscore.vemore.fr.eu.org"),
+        ("CountScore.Ombivince.Synology.me:443", "countscore.ombivince.synology.me"),
+        ("127.0.0.1:8087", "127.0.0.1"),
+        ("[2001:db8::1]:8087", "2001:db8::1"),
+        ("evil host\tx", "invalid"),
+        ("a" * 300, "invalid"),
+        ("", "invalid"),
+    ],
+)
+async def test_host_is_lowercase_without_port_and_sanitised(lines, raw, expected):
+    await _call({"Host": raw})
+
+    assert lines[0].endswith(f" host={expected} cf=0")
+
+
+async def test_missing_host_is_a_dash(lines):
+    await _call({})
+
+    assert lines[0].endswith(" host=- cf=0")
+
+
+async def test_cf_is_1_when_the_header_is_present_whatever_its_value(lines):
+    await _call({"Host": "a.example", "CF-Connecting-IP": "garbage"})
+    await _call({"Host": "a.example"})
+
+    assert [x.rsplit(" ", 1)[1] for x in lines] == ["cf=1", "cf=0"]
+
+
+async def test_the_existing_fields_keep_their_order(lines):
+    await _call({"Host": "a.example"})
+
+    keys = [kv.split("=")[0] for kv in lines[0].split(" ")]
+    assert keys == ["ts", "ip", "method", "path", "status", "duration_ms", "host", "cf"]
+
+
+async def test_no_other_header_value_reaches_the_line(lines):
+    await _call({"Host": "a.example", "Authorization": "Bearer s3cr3t", "Cookie": "s3cr3t"})
+
+    assert "s3cr3t" not in lines[0]
+
+
+# --- event lines ------------------------------------------------------------------------
+
+EVENT = re.compile(
+    r"^ts=\S+ ip=(?P<ip>\S+) event=(?P<event>\S+) reason=(?P<reason>\S+) path=(?P<path>\S+)$"
+)
+
+
+def _events(lines: list[str]) -> list[dict[str, str]]:
+    return [m.groupdict() for x in lines if (m := EVENT.match(x))]
+
+
+async def test_a_429_is_an_event_line_at_warning(client, lines):
+    for _ in range(6):
+        r = await client.post(
+            "/groups/join", json={"share_token": _BOGUS_SHARE, "device_label": "d"}
+        )
+    assert r.status_code == 429
+
+    assert _events(lines)[-1] == {
+        "ip": "127.0.0.1",
+        "event": "rate_limit",
+        "reason": "ip",
+        "path": "/groups/join",
+    }
+
+
+async def test_a_bad_share_token_is_auth_fail_share_token(client, lines):
+    r = await client.post("/groups/join", json={"share_token": _BOGUS_SHARE, "device_label": "d"})
+
+    assert r.status_code == 404
+    assert _events(lines) == [
+        {"ip": "127.0.0.1", "event": "auth_fail", "reason": "share_token", "path": "/groups/join"}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("headers", "reason"),
+    [
+        ({}, "missing_token"),
+        ({"Authorization": "Bearer "}, "empty_token"),
+        ({"Authorization": "Bearer junk"}, "malformed_token"),
+        ({"Authorization": "Bearer " + "0" * 32 + ".secretvalue"}, "unknown_device"),
+    ],
+)
+async def test_device_token_failures_carry_a_short_reason_and_no_secret(
+    client, lines, headers, reason
+):
+    r = await client.get("/sync/pull", headers=headers)
+
+    assert r.status_code == 401
+    assert [e["reason"] for e in _events(lines)] == [reason]
+    assert all("secretvalue" not in x and "0" * 32 not in x for x in lines)
+
+
+async def test_a_wrong_secret_for_a_real_device(client, lines):
+    created = (await client.post("/groups", json={"name": "g", "device_label": "d"})).json()
+    token = created["device"]["token"]
+    lines.clear()
+
+    bad = token.split(".")[0] + ".wrongsecret"
+    assert (
+        await client.get("/sync/pull", headers={"Authorization": f"Bearer {bad}"})
+    ).status_code == 401
+
+    assert [e["reason"] for e in _events(lines)] == ["bad_secret"]
+    assert token not in "".join(lines) and created["device"]["id"] not in "".join(lines)
+
+
+async def test_a_successful_request_has_no_event_line(client, lines):
+    await client.get("/health")
+
+    assert _events(lines) == []
+
+
+async def test_a_refused_websocket_handshake_is_an_auth_fail(lines):
+    async def refuse(scope, receive, send):
+        from starlette.websockets import WebSocket
+
+        from app.services.access_log import mark_refusal
+
+        mark_refusal(WebSocket(scope, receive, send), "ws_ticket")
+        await send({"type": "websocket.close", "code": 1008})
+
+    scope = {"type": "websocket", "path": "/sync/stream", "client": (GATEWAY, 1), "headers": []}
+    await AccessLogMiddleware(refuse, trusted_ips=[GATEWAY])(scope, None, lambda m: _noop())  # type: ignore[arg-type]
+
+    assert _events(lines) == [
+        {"ip": GATEWAY, "event": "auth_fail", "reason": "ws_ticket", "path": "/sync/stream"}
+    ]

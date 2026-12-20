@@ -40,6 +40,7 @@ from app.schemas.comments import (
     MvpCommentResponse,
     MvpGamePayload,
 )
+from app.services.access_log import mark_refusal
 from app.services.analysis import build_analysis_prompt, persona_for_group_style
 from app.services.anthropic_client import calculate_cost_cents, get_anthropic_client
 from app.services.budget import (
@@ -73,6 +74,7 @@ def _enforce_ip_rate_limit(request: Request, response: Response) -> None:
     """Per-IP throttle for the unauthenticated LLM endpoints (cost-abuse guard)."""
     dec = check_ip_rate_limit(client_ip(request))
     if not dec.allowed:
+        mark_refusal(request, "ip")
         response.headers["Retry-After"] = str(dec.retry_after_seconds)
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,

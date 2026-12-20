@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db import get_session
 from app.models import Device, Group
+from app.services.access_log import mark_refusal
 from app.services.ip_rate_limiter import check_ip_rate_limit, client_ip, is_exhausted
 
 _hasher = PasswordHasher()
@@ -85,14 +86,17 @@ async def require_device(
     the failed-check limit: once over it, the answer is a 429 before any hashing.
     """
     if not authorization or not authorization.lower().startswith("bearer "):
+        mark_refusal(request, "missing_token")
         raise _unauthorized("missing bearer token")
     raw = authorization.split(" ", 1)[1].strip()
     if not raw:
+        mark_refusal(request, "empty_token")
         raise _unauthorized("empty bearer token")
 
     device_id = parse_token(raw)
     if device_id is None:
         # Malformed: refused without touching the database or the hasher.
+        mark_refusal(request, "malformed_token")
         raise _unauthorized("invalid or revoked device token")
 
     settings = get_settings()
@@ -102,15 +106,23 @@ async def require_device(
         "per_hour": settings.auth_fail_rl_per_hour,
     }
     if is_exhausted(ip, bucket=_AUTH_FAIL_BUCKET, **limits):
+        mark_refusal(request, "auth_fail_limit")
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too many failed token checks")
 
     device = await session.get(Device, device_id)
     if device is None or device.revoked_at is not None or not verify_token(raw, device.token_hash):
         check_ip_rate_limit(ip, bucket=_AUTH_FAIL_BUCKET, **limits)
+        if device is None:
+            mark_refusal(request, "unknown_device")
+        elif device.revoked_at is not None:
+            mark_refusal(request, "revoked")
+        else:
+            mark_refusal(request, "bad_secret")
         raise _unauthorized("invalid or revoked device token")
 
     group = await session.get(Group, device.group_id)
     if group is None:
+        mark_refusal(request, "orphaned_device")
         raise _unauthorized("orphaned device")
     device.last_seen_at = datetime.now(UTC)
     await session.commit()
