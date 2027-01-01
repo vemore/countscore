@@ -101,6 +101,9 @@ class SettingsProvider with ChangeNotifier {
   Future<String?> exportDatabase() async {
     if (kIsWeb) throw UnsupportedError('Export not available on web');
     try {
+      // Deprecated since file_picker 13.4 but still working; moving to
+      // pickDirectory() (a Uri) is tracked in wip/.
+      // ignore: deprecated_member_use
       String? selectedDirectory = await FilePicker.getDirectoryPath();
       if (selectedDirectory == null) return null;
       final exportedPath =
